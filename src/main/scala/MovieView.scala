@@ -1,14 +1,19 @@
-import javafx.animation.PauseTransition
+import javafx.animation.{PauseTransition, TranslateTransition}
 import javafx.util.Duration
 import scalafx.geometry.{Insets, Pos}
+import scalafx.scene.Group
 import scalafx.scene.control.{Button, Label, ScrollPane, TextArea, TextField}
-import scalafx.scene.layout.{FlowPane, HBox, Priority, VBox}
+import scalafx.scene.layout.{FlowPane, HBox, Pane, Priority, VBox}
+import scalafx.scene.paint.Color
+import scalafx.scene.shape.{Circle, Line, Rectangle}
 
 object MovieView:
   private val MaxFullRenderSlots = 64
+  private val ThemeResourcePath = "/movie-collection/theme.css"
 
   def create(): VBox =
     val replayState = new MovieReplayState
+    var activeTransition: Option[TranslateTransition] = None
 
     val moviesField = new TextField:
       text = "3"
@@ -31,14 +36,78 @@ object MovieView:
       style = "-fx-font-weight: bold;"
       wrapText = true
 
+    val countBadge = new Label("Conteo actual: —"):
+      styleClass.add("count-badge")
+
     val partialInfoLabel = new Label(""):
       style = "-fx-text-fill: #475569; -fx-font-size: 11px;"
       wrapText = true
 
-    val stackPane = new FlowPane:
-      hgap = 6
-      vgap = 6
+    val stackColumn = new VBox(4):
       padding = Insets(6)
+      alignment = Pos.TopCenter
+
+    // Stylized person lifting a DVD box next to the stack
+    val personHead = new Circle:
+      centerX = 24
+      centerY = 14
+      radius = 9
+      fill = Color.web("#f59e0b")
+      stroke = Color.web("#92400e")
+      strokeWidth = 1.5
+
+    val personBody = new Line:
+      startX = 24; startY = 23
+      endX = 24; endY = 50
+      stroke = Color.web("#1e293b")
+      strokeWidth = 3
+
+    val personLeftArm = new Line:
+      startX = 24; startY = 30
+      endX = 4; endY = 24
+      stroke = Color.web("#1e293b")
+      strokeWidth = 2.5
+
+    val personRightArm = new Line:
+      startX = 24; startY = 30
+      endX = 40; endY = 38
+      stroke = Color.web("#1e293b")
+      strokeWidth = 2.5
+
+    val personLeftLeg = new Line:
+      startX = 24; startY = 50
+      endX = 14; endY = 68
+      stroke = Color.web("#334155")
+      strokeWidth = 2.5
+
+    val personRightLeg = new Line:
+      startX = 24; startY = 50
+      endX = 34; endY = 68
+      stroke = Color.web("#334155")
+      strokeWidth = 2.5
+
+    val collectorFigure = new Group(
+      personHead,
+      personBody,
+      personLeftArm,
+      personRightArm,
+      personLeftLeg,
+      personRightLeg
+    )
+
+    val liftedBoxLabel = new Label("DVD"):
+      styleClass.add("dvd-box-lifted")
+      visible = false
+
+    val actorLane = new VBox(8, collectorFigure, liftedBoxLabel):
+      alignment = Pos.TopCenter
+      padding = Insets(8)
+      minWidth = 110
+
+    val stageBox = new HBox(16, stackColumn, actorLane):
+      styleClass.add("movie-stage")
+      padding = Insets(8)
+      alignment = Pos.TopLeft
 
     val fenwickPane = new FlowPane:
       hgap = 6
@@ -52,7 +121,20 @@ object MovieView:
       editable = false
       wrapText = true
       prefRowCount = 2
-      minHeight = 44
+
+    def stopActiveAnimation(): Unit =
+      activeTransition.foreach(_.stop())
+      activeTransition = None
+
+    def animateActor(fromX: Double, toX: Double, fromY: Double, toY: Double): Unit =
+      stopActiveAnimation()
+      actorLane.translateX = fromX
+      actorLane.translateY = fromY
+      val tt = new TranslateTransition(Duration.millis(340), actorLane)
+      tt.setToX(toX)
+      tt.setToY(toY)
+      tt.play()
+      activeTransition = Some(tt)
 
     def slotIndicesToShow(state: MovieReplayState): Vector[Int] =
       if state.totalSlots <= MaxFullRenderSlots then (1 to state.totalSlots).toVector
@@ -78,12 +160,12 @@ object MovieView:
         state.highlightedUpdateIndices.foreach(focus += _)
         focus.result().toVector.sorted
 
-    def makeCell(title: String, styleCss: String): Label = new Label(title):
-      padding = Insets(4, 7, 4, 7)
-      style = s"$styleCss -fx-border-radius: 4; -fx-background-radius: 4; -fx-font-family: monospace; -fx-font-size: 11px;"
-
-    def renderState(): Unit =
+    def renderState(event: MovieTraceEvent): Unit =
       statusLabel.text = replayState.statusText
+      countBadge.text = replayState.lastCount match
+        case Some(c) => s"Encima: $c"
+        case None    => "Encima: —"
+
       replayedCountsLabel.text =
         if replayState.emittedCounts.isEmpty then "Conteos reproducidos: —"
         else s"Conteos reproducidos: ${replayState.emittedCounts.mkString(" ")}"
@@ -91,31 +173,49 @@ object MovieView:
       val sIndices = slotIndicesToShow(replayState)
       val stackNodes = sIndices.map { slot =>
         val movie = if slot < replayState.slotMovie.length then replayState.slotMovie(slot) else 0
-        val label = if movie > 0 then s"[$slot] P$movie" else s"[$slot] ·"
-        val css =
-          if replayState.highlightedNewPos.contains(slot) then
-            "-fx-background-color: #bbf7d0; -fx-border-color: #16a34a;"
-          else if replayState.highlightedOldPos.contains(slot) then
-            "-fx-background-color: #fde68a; -fx-border-color: #d97706;"
-          else if movie > 0 then
-            "-fx-background-color: #e0f2fe; -fx-border-color: #0284c7;"
-          else
-            "-fx-background-color: #f3f4f6; -fx-border-color: #d1d5db;"
-        makeCell(label, css)
+        val text = if movie > 0 then s"[$slot] DVD #$movie" else s"[$slot] (libre)"
+        val cssClass =
+          if replayState.highlightedNewPos.contains(slot) then "dvd-box-top"
+          else if replayState.highlightedOldPos.contains(slot) && movie > 0 then "dvd-box-lifted"
+          else if movie > 0 then "dvd-box"
+          else "dvd-slot-empty"
+        new Label(text):
+          minWidth = 140
+          alignment = Pos.CenterLeft
+          styleClass.add(cssClass)
       }
-      stackPane.children = stackNodes
+      stackColumn.children = stackNodes
+
+      event match
+        case MovieTraceEvent.Initial(_, _) =>
+          liftedBoxLabel.visible = false
+          animateActor(0, 0, 0, 0)
+        case MovieTraceEvent.QueryStart(_, movie, _, _) =>
+          liftedBoxLabel.text = s"Buscando #$movie"
+          liftedBoxLabel.visible = true
+          animateActor(0, 0, 0, 18)
+        case MovieTraceEvent.QueryResult(_, movie, _, moviesAbove) =>
+          liftedBoxLabel.text = s"DVD #$movie ($moviesAbove arriba)"
+          liftedBoxLabel.visible = true
+        case MovieTraceEvent.RemoveFromOldPos(_, movie, _, _) =>
+          liftedBoxLabel.text = s"Extrayendo #$movie ↑"
+          liftedBoxLabel.visible = true
+          animateActor(0, 26, 18, 6)
+        case MovieTraceEvent.PlaceAtNewTop(_, movie, _, newPos, _, _) =>
+          liftedBoxLabel.text = s"DVD #$movie → cima [$newPos]"
+          liftedBoxLabel.visible = true
+          animateActor(26, 0, 6, 0)
+        case _ => ()
 
       val fIndices = fenwickIndicesToShow(replayState)
       val fenwickNodes = fIndices.map { idx =>
         val value = if idx < replayState.bitTree.length then replayState.bitTree(idx) else 0
-        val css =
-          if replayState.highlightedUpdateIndices.contains(idx) then
-            "-fx-background-color: #fecaca; -fx-border-color: #dc2626;"
-          else if replayState.highlightedQueryIndices.contains(idx) then
-            "-fx-background-color: #ddd6fe; -fx-border-color: #7c3aed;"
-          else
-            "-fx-background-color: #ffffff; -fx-border-color: #cbd5e1;"
-        makeCell(s"BIT[$idx]=$value", css)
+        val cssClass =
+          if replayState.highlightedUpdateIndices.contains(idx) then "bit-cell-update"
+          else if replayState.highlightedQueryIndices.contains(idx) then "bit-cell-query"
+          else "bit-cell"
+        new Label(s"BIT[$idx]=$value"):
+          styleClass.add(cssClass)
       }
       fenwickPane.children = fenwickNodes
 
@@ -130,7 +230,7 @@ object MovieView:
       scheduler,
       event =>
         replayState.applyEvent(event)
-        renderState()
+        renderState(event)
     )
 
     def controlButton(title: String)(action: => Unit): Button =
@@ -139,6 +239,7 @@ object MovieView:
       btn
 
     def loadFromInputs(): Unit =
+      stopActiveAnimation()
       val parsed = for
         m <- MovieCollectionSolver.parseMovieCount(moviesField.text.value)
         reqs <- MovieCollectionSolver.parseRequests(requestsField.text.value, m)
@@ -155,8 +256,7 @@ object MovieView:
           val result = MovieCollectionSolver.solveWithTrace(m, reqs)
           allCountsArea.text =
             if result.counts.isEmpty then "(sin solicitudes)"
-            else if result.counts.size <= 200 then result.counts.mkString(" ")
-            else result.counts.grouped(25).map(_.mkString(" ")).mkString("\n")
+            else result.counts.mkString(" ")
           partialInfoLabel.text =
             if result.isPartialTrace then
               s"Reproducción parcial: se registraron ${result.tracedRequests} de ${reqs.size} solicitudes (límite para casos grandes). Todos los ${result.counts.size} conteos fueron calculados."
@@ -186,16 +286,17 @@ object MovieView:
       controlButton("Reproducir")(player.play()),
       controlButton("Pausar")(player.pause()),
       controlButton("Siguiente")(player.next()),
-      controlButton("Reiniciar")(player.restart())
+      controlButton("Reiniciar")(player.restart()),
+      countBadge
     ):
       alignment = Pos.CenterLeft
 
     val vizBox = new VBox(
       8,
-      new Label("Pila de películas (índice menor = más arriba):"):
+      new Label("Pila de cajas DVD (índice menor = más arriba) y animador:"):
         style = "-fx-font-weight: bold;"
       ,
-      stackPane,
+      stageBox,
       new Label("Fenwick Tree (morado = consulta, rojo = actualización):"):
         style = "-fx-font-weight: bold;"
       ,
@@ -205,8 +306,7 @@ object MovieView:
     val scrollPane = new ScrollPane:
       content = vizBox
       fitToWidth = true
-      prefViewportHeight = 150
-      minHeight = 90
+      prefViewportHeight = 165
     VBox.setVgrow(scrollPane, Priority.Always)
 
     val root = new VBox(
@@ -222,6 +322,10 @@ object MovieView:
       allCountsArea
     ):
       padding = Insets(14)
+
+    Option(getClass.getResource(ThemeResourcePath)).foreach { url =>
+      root.stylesheets.add(url.toExternalForm)
+    }
 
     loadFromInputs()
     root

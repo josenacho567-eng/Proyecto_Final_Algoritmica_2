@@ -1,0 +1,107 @@
+/* Estilos personalizables para Movie Collection (cajas DVD, pila y Fenwick Tree) */
+
+.movie-stage {
+  -fx-background-color: #f8fafc;
+  -fx-border-color: #cbd5e1;
+  -fx-border-radius: 8;
+  -fx-background-radius: 8;
+}
+
+.dvd-box {
+  -fx-background-color: linear-gradient(to right, #1e3a8a, #2563eb);
+  -fx-text-fill: #ffffff;
+  -fx-font-family: monospace;
+  -fx-font-weight: bold;
+  -fx-font-size: 11px;
+  -fx-border-color: #1e40af;
+  -fx-border-width: 1.5;
+  -fx-border-radius: 4;
+  -fx-background-radius: 4;
+  -fx-padding: 4 10 4 10;
+}
+
+.dvd-box-lifted {
+  -fx-background-color: linear-gradient(to right, #d97706, #f59e0b);
+  -fx-text-fill: #111827;
+  -fx-font-family: monospace;
+  -fx-font-weight: bold;
+  -fx-font-size: 11px;
+  -fx-border-color: #b45309;
+  -fx-border-width: 2;
+  -fx-border-radius: 4;
+  -fx-background-radius: 4;
+  -fx-padding: 4 10 4 10;
+}
+
+.dvd-box-top {
+  -fx-background-color: linear-gradient(to right, #15803d, #22c55e);
+  -fx-text-fill: #ffffff;
+  -fx-font-family: monospace;
+  -fx-font-weight: bold;
+  -fx-font-size: 11px;
+  -fx-border-color: #166534;
+  -fx-border-width: 2;
+  -fx-border-radius: 4;
+  -fx-background-radius: 4;
+  -fx-padding: 4 10 4 10;
+}
+
+.dvd-slot-empty {
+  -fx-background-color: #f1f5f9;
+  -fx-text-fill: #94a3b8;
+  -fx-font-family: monospace;
+  -fx-font-size: 11px;
+  -fx-border-color: #cbd5e1;
+  -fx-border-style: dashed;
+  -fx-border-radius: 4;
+  -fx-background-radius: 4;
+  -fx-padding: 4 10 4 10;
+}
+
+.bit-cell {
+  -fx-background-color: #ffffff;
+  -fx-text-fill: #1e293b;
+  -fx-font-family: monospace;
+  -fx-font-size: 11px;
+  -fx-border-color: #cbd5e1;
+  -fx-border-radius: 4;
+  -fx-background-radius: 4;
+  -fx-padding: 4 7 4 7;
+}
+
+.bit-cell-query {
+  -fx-background-color: #ddd6fe;
+  -fx-text-fill: #4c1d95;
+  -fx-font-family: monospace;
+  -fx-font-weight: bold;
+  -fx-font-size: 11px;
+  -fx-border-color: #7c3aed;
+  -fx-border-width: 1.5;
+  -fx-border-radius: 4;
+  -fx-background-radius: 4;
+  -fx-padding: 4 7 4 7;
+}
+
+.bit-cell-update {
+  -fx-background-color: #fecaca;
+  -fx-text-fill: #7f1d1d;
+  -fx-font-family: monospace;
+  -fx-font-weight: bold;
+  -fx-font-size: 11px;
+  -fx-border-color: #dc2626;
+  -fx-border-width: 1.5;
+  -fx-border-radius: 4;
+  -fx-background-radius: 4;
+  -fx-padding: 4 7 4 7;
+}
+
+.count-badge {
+  -fx-background-color: #fef3c7;
+  -fx-text-fill: #92400e;
+  -fx-font-weight: bold;
+  -fx-font-size: 12px;
+  -fx-border-color: #f59e0b;
+  -fx-border-radius: 6;
+  -fx-background-radius: 6;
+  -fx-padding: 4 10 4 10;
+}

@@ -50,6 +50,90 @@ class MovieCollectionSuite extends munit.FunSuite:
     intercept[IllegalArgumentException]:
       MovieCollectionSolver.solve(3, Seq(4))
 
+  test("traza incremental registra índices visitados, conteo antes de mover y actualizaciones BIT"):
+    val res = MovieCollectionSolver.solveWithTrace(3, Seq(3, 1, 1))
+    assertEquals(res.counts, Vector(2, 1, 0))
+    assertEquals(res.isPartialTrace, false)
+    assertEquals(res.tracedRequests, 3)
+
+    val state = new MovieReplayState
+    res.events.foreach(state.applyEvent)
+    assertEquals(state.emittedCounts, Vector(2, 1, 0))
+    // After requests 3, 1, 1: movie 1 is at slot 1, movie 3 at slot 3, movie 2 at slot 5
+    assertEquals(state.moviePos(1), 1)
+    assertEquals(state.moviePos(3), 3)
+    assertEquals(state.moviePos(2), 5)
+
+    // Verify first request (movie 3 at pos 6) visits BIT[5] and BIT[4], and emits QueryResult before RemoveFromOldPos
+    val req1Events = res.events.collect {
+      case e: MovieTraceEvent.QueryStart if e.requestIndex == 1       => e
+      case e: MovieTraceEvent.QueryVisit if e.requestIndex == 1       => e
+      case e: MovieTraceEvent.QueryResult if e.requestIndex == 1      => e
+      case e: MovieTraceEvent.RemoveFromOldPos if e.requestIndex == 1 => e
+      case e: MovieTraceEvent.PlaceAtNewTop if e.requestIndex == 1    => e
+    }
+    val visitedIndices = req1Events.collect { case v: MovieTraceEvent.QueryVisit => v.visitedIndex }
+    assertEquals(visitedIndices, Vector(5, 4))
+    val resultIdx = req1Events.indexWhere(_.isInstanceOf[MovieTraceEvent.QueryResult])
+    val removeIdx = req1Events.indexWhere(_.isInstanceOf[MovieTraceEvent.RemoveFromOldPos])
+    val placeIdx = req1Events.indexWhere(_.isInstanceOf[MovieTraceEvent.PlaceAtNewTop])
+    assert(resultIdx < removeIdx && removeIdx < placeIdx)
+
+  test("casos grandes limitan la traza, marcan reproducción parcial y entregan todos los conteos"):
+    val m = 100_000
+    val r = 100_000
+    val requests = (1 to r).reverse
+    val res = MovieCollectionSolver.solveWithTrace(m, requests)
+    assertEquals(res.isPartialTrace, true)
+    assert(res.tracedRequests == MovieCollectionSolver.DefaultMaxTracedRequests)
+    assert(res.events.size <= MovieCollectionSolver.DefaultMaxEvents + 25)
+    assertEquals(res.counts.size, r)
+    assertEquals(res.counts.head, m - 1)
+    assertEquals(res.counts.last, m - 1)
+
+  test("cambiar la entrada durante la reproducción cancela la ejecución anterior y reinicia"):
+    final class FakeScheduler extends Scheduler:
+      var callbacks = Vector.empty[() => Unit]
+      var cancellations = 0
+      def schedule(callback: () => Unit): () => Unit =
+        callbacks :+= callback
+        () => cancellations += 1
+      def fireLast(): Unit = callbacks.last()
+
+    val clock = new FakeScheduler
+    val state = new MovieReplayState
+    val player = new Player[MovieTraceEvent](clock, state.applyEvent)
+
+    val first = MovieCollectionSolver.solveWithTrace(3, Seq(3, 1, 1))
+    player.load(first.events)
+    player.play()
+    clock.fireLast() // advance one step mid-playback
+    val staleCallback = clock.callbacks.last
+
+    // Load new input mid-playback
+    val second = MovieCollectionSolver.solveWithTrace(5, Seq(4, 4, 5))
+    player.load(second.events)
+    player.restart()
+    staleCallback() // must be ignored
+
+    assertEquals(state.movieCount, 5)
+    assertEquals(state.emittedCounts, Vector.empty)
+    assert(clock.cancellations >= 1)
+
+    player.play()
+    var guard = 0
+    while state.emittedCounts.size < 3 && guard < 100 do
+      clock.fireLast()
+      guard += 1
+    assertEquals(state.emittedCounts, Vector(3, 0, 4))
+
+  test("parseo de entradas y recurso CSS en classpath"):
+    assertEquals(MovieCollectionSolver.parseMovieCount(" 5 "), Right(5))
+    assert(MovieCollectionSolver.parseMovieCount("0").isLeft)
+    assertEquals(MovieCollectionSolver.parseRequests("3, 1  1\n2", 3), Right(Vector(3, 1, 1, 2)))
+    assert(MovieCollectionSolver.parseRequests("4", 3).isLeft)
+    assert(getClass.getResource("/movie-collection/theme.css") != null)
+
   test("parseo de cantidad de películas y secuencia de solicitudes"):
     assertEquals(MovieCollectionSolver.parseMovieCount(" 5 "), Right(5))
     assert(MovieCollectionSolver.parseMovieCount("").isLeft)
