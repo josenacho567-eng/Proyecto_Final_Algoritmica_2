@@ -8,5 +8,9 @@ lazy val root = project
 
     scalaVersion := scala3Version,
 
-    libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test
+    libraryDependencies ++= Seq(
+      "org.scalafx" %% "scalafx" % "23.0.1-R34",
+      "org.scalameta" %% "munit" % "1.3.6" % Test
+    ),
+    Compile / run / fork := true
   )
