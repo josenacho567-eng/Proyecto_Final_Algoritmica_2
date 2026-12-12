@@ -6,7 +6,7 @@ object Main extends JFXApp3:
   override def start(): Unit =
     stage = new JFXApp3.PrimaryStage:
       title = "Algorítmica II"
-      scene = new Scene(760, 420):
+      scene = new Scene(1000, 640):
         root = new TabPane:
           tabs = Seq(
             new Tab { text = "Spiderman’s Workout"; content = SpidermanView.create(); closable = false },

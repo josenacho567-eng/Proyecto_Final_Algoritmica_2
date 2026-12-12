@@ -30,3 +30,14 @@ player.play() // muestra Inicio y programa los siguientes pasos
 ```
 
 Conecta los botones a `play()`, `pause()`, `next()` y `restart()`. `load` cancela la ejecución anterior y deja el siguiente paso al principio; `play` lo muestra inmediatamente y continúa con el temporizador. `next` avanza una vez y conserva el estado de reproducción; `restart` muestra el primer paso y queda en pausa. Al terminar, vuelve a pulsar Reiniciar para repetir. Las listas vacías no producen eventos.
+
+## Movie Collection: complejidad y costo de registrar pasos
+
+- **Algoritmo (`solve`)**: con $m$ películas y $r$ solicitudes, se reserva un arreglo de $n = m + r$ posiciones y se construye el Fenwick Tree en $O(n)$. Cada solicitud realiza una consulta de prefijo y dos actualizaciones puntuales en $O(\log n)$, para un tiempo total de $O((m + r) + r \log(m + r))$ y espacio $O(m + r)$.
+- **Registro de pasos (`solveWithTrace`)**: cada solicitud trazada registra únicamente cambios puntuales ($1$ `QueryStart`, $O(\log n)$ `QueryVisit`, $1$ `QueryResult` y $2$ eventos de actualización con $O(\log n)$ pares `(índice, valor)` en el BIT), evitando copiar la pila o el arreglo completo de tamaño $O(m + r)$ por evento. En casos grandes, el registro se acota mediante `DefaultMaxTracedRequests` (40) y `DefaultMaxEvents` (500), informando la reproducción parcial mientras se calculan y entregan los $r$ conteos completos.
+
+## Movie Collection: interfaz animada
+
+- **Archivos nuevos**: `MovieTiming.scala` (duraciones fijas en milisegundos), `MovieResources.scala` (carga perezosa de sprites con respaldo CSS/dibujo), `MovieStage.scala` (pila con posiciones absolutas y nodos persistentes por película), `MovieActor.scala` (carril del personaje con caminata procedural, sombra y globos de texto) y `MovieFenwickView.scala` (ventana independiente del BIT).
+- **Imágenes (`src/main/resources/movie-collection/`)**: `background.png` (fondo de la escena), `dvd-box-blue.png`, `dvd-box-green.png`, `dvd-box-orange.png` (variantes de caja DVD) y `person-idle.png`, `person-reach.png`, `person-lift.png`, `person-place.png` (poses del actor). Si falta alguna imagen, la vista usa los estilos de `theme.css` o el dibujo `Circle`/`Line` como respaldo.
+- **Sincronización de la ventana del Fenwick Tree**: el `ToggleButton` **"Ver Fenwick Tree"** abre o oculta un `Stage` separado; `MovieView.renderState` invoca `fenwickView.update(event, replayState)` en cada evento y al reabrir la ventana, mostrando celdas, barras de rango `(i - (i & -i), i]`, flechas de consulta/actualización y fórmula acumulada (acotado con `"…"` cuando `totalSlots > 64`).
