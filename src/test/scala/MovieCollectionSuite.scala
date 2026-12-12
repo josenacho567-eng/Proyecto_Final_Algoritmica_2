@@ -49,3 +49,108 @@ class MovieCollectionSuite extends munit.FunSuite:
       MovieCollectionSolver.solve(3, Seq(0))
     intercept[IllegalArgumentException]:
       MovieCollectionSolver.solve(3, Seq(4))
+
+  test("parseo de cantidad de películas y secuencia de solicitudes"):
+    assertEquals(MovieCollectionSolver.parseMovieCount(" 5 "), Right(5))
+    assert(MovieCollectionSolver.parseMovieCount("").isLeft)
+    assert(MovieCollectionSolver.parseMovieCount("0").isLeft)
+    assert(MovieCollectionSolver.parseMovieCount("abc").isLeft)
+
+    assertEquals(MovieCollectionSolver.parseRequests("3, 1;\n 2 3", 3), Right(Vector(3, 1, 2, 3)))
+    assertEquals(MovieCollectionSolver.parseRequests("   ", 3), Right(Vector.empty))
+    assert(MovieCollectionSolver.parseRequests("1 4", 3).isLeft)
+    assert(MovieCollectionSolver.parseRequests("1 x", 3).isLeft)
+
+  test("traza incremental reconstruye pila, Fenwick Tree y conteos sin copiar la pila"):
+    val m = 4
+    val reqs = Seq(3, 1, 4, 3)
+    val result = MovieCollectionSolver.solveWithTrace(m, reqs)
+    assert(!result.isPartialTrace)
+    assertEquals(result.tracedRequests, reqs.size)
+    assertEquals(result.counts, naiveSolve(m, reqs))
+
+    val state = new MovieReplayState
+    result.events.foreach(state.applyEvent)
+
+    assertEquals(state.emittedCounts, result.counts)
+    val stackMovies = (1 to state.totalSlots).flatMap { slot =>
+      val movie = state.slotMovie(slot)
+      if movie > 0 then Some(movie) else None
+    }.toVector
+    assertEquals(stackMovies, Vector(3, 4, 1, 2))
+    for movie <- 1 to m do
+      assertEquals(state.slotMovie(state.moviePos(movie)), movie)
+
+    val expectedBit = FenwickTree(state.totalSlots)
+    for slot <- 1 to state.totalSlots if state.slotMovie(slot) > 0 do
+      expectedBit.add(slot, 1)
+    assertEquals(state.bitTree.toVector, expectedBit.toArray.toVector)
+
+    val visitEvents = result.events.collect { case e: MovieTraceEvent.QueryVisit => e }
+    assert(visitEvents.nonEmpty)
+    val removeEvents = result.events.collect { case e: MovieTraceEvent.RemoveFromOldPos => e }
+    val placeEvents = result.events.collect { case e: MovieTraceEvent.PlaceAtNewTop => e }
+    assertEquals(removeEvents.size, reqs.size)
+    assertEquals(placeEvents.size, reqs.size)
+    assert(removeEvents.forall(_.bitDeltas.size <= 5))
+    assert(placeEvents.forall(_.bitDeltas.size <= 5))
+
+  test("limita el registro en casos grandes, marca reproducción parcial y entrega todos los conteos"):
+    val m = 100_000
+    val reqs = (1 to m).reverse
+    val result = MovieCollectionSolver.solveWithTrace(m, reqs)
+
+    assert(result.isPartialTrace)
+    assert(result.tracedRequests < reqs.size)
+    assert(result.tracedRequests <= MovieCollectionSolver.DefaultMaxTracedRequests)
+    assert(result.events.size <= MovieCollectionSolver.DefaultMaxEvents + 25)
+    assertEquals(result.counts.size, reqs.size)
+    assertEquals(result.counts, MovieCollectionSolver.solve(m, reqs))
+
+    val state = new MovieReplayState
+    result.events.foreach(state.applyEvent)
+    assertEquals(state.emittedCounts, result.counts.take(result.tracedRequests))
+
+  test("entrada nueva en Player[MovieTraceEvent] cancela y reinicia la animación"):
+    final class FakeScheduler extends Scheduler:
+      var callbacks = Vector.empty[() => Unit]
+      var cancellations = 0
+      def schedule(callback: () => Unit): () => Unit =
+        callbacks :+= callback
+        () => cancellations += 1
+      def fireLast(): Unit = callbacks.last()
+
+    val clock = new FakeScheduler
+    val state = new MovieReplayState
+    val player = new Player[MovieTraceEvent](clock, state.applyEvent)
+
+    val first = MovieCollectionSolver.solveWithTrace(3, Seq(3, 1, 1))
+    player.load(first.events)
+    player.restart()
+    assertEquals(state.movieCount, 3)
+    assertEquals(state.emittedCounts, Vector.empty)
+
+    player.play()
+    clock.fireLast()
+    clock.fireLast()
+    val staleCallback = clock.callbacks.last
+
+    val second = MovieCollectionSolver.solveWithTrace(5, Seq(4, 4, 5))
+    player.load(second.events)
+    player.restart()
+    staleCallback()
+
+    assertEquals(state.movieCount, 5)
+    assertEquals(state.requestCount, 3)
+    assertEquals(state.emittedCounts, Vector.empty)
+    assertEquals(state.highlightedQueryIndices, Set.empty)
+    assertEquals(state.highlightedUpdateIndices, Set.empty)
+    assert(clock.cancellations >= 1)
+
+    player.play()
+    while clock.callbacks.nonEmpty && state.emittedCounts.size < 3 do
+      val prevSize = clock.callbacks.size
+      clock.fireLast()
+      if clock.callbacks.size == prevSize && state.emittedCounts.size < 3 then
+        fail("El reproductor dejó de programar eventos antes de completar la segunda traza")
+    assertEquals(state.emittedCounts, Vector(3, 0, 4))
