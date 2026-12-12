@@ -1,0 +1,20 @@
+.texas-campus {
+    -fx-background-color: #f7faf5;
+}
+
+.texas-campus .label {
+    -fx-text-fill: #17372b;
+}
+
+.texas-campus .button {
+    -fx-background-color: #e0eee6;
+    -fx-text-fill: #17372b;
+}
+
+.texas-campus .button:hover {
+    -fx-background-color: #c9e2d3;
+}
+
+.texas-campus .texas-summary {
+    -fx-text-fill: #80400e;
+}
