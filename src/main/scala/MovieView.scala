@@ -1,4 +1,4 @@
-import javafx.animation.{Animation, KeyFrame, KeyValue, PauseTransition, ScaleTransition, SequentialTransition, Timeline}
+import javafx.animation.{Animation, KeyFrame, KeyValue, PauseTransition, ScaleTransition, Timeline}
 import javafx.util.Duration
 import scalafx.geometry.{Insets, Pos}
 import scalafx.scene.Scene
@@ -261,16 +261,19 @@ object MovieView:
             movieStage.slotDisplayY,
             carrying = true
           )
-          walkAnim.setOnFinished(_ => movieActor.setPose(ActorPose.Place))
-          val placePause = new PauseTransition(Duration.millis(placeMs))
-          val seq = new SequentialTransition(walkAnim, placePause)
-          seq.setOnFinished(_ =>
-            activeActorAnimation = None
-            movieActor.setPose(ActorPose.Idle)
-            movieActor.setBubble(None)
+          walkAnim.setOnFinished(_ =>
+            movieActor.setPose(ActorPose.Place)
+            val placePause = new PauseTransition(Duration.millis(placeMs))
+            placePause.setOnFinished(_ =>
+              activeActorAnimation = None
+              movieActor.setPose(ActorPose.Idle)
+              movieActor.setBubble(None)
+            )
+            activeActorAnimation = Some(placePause)
+            placePause.play()
           )
-          activeActorAnimation = Some(seq)
-          seq.play()
+          activeActorAnimation = Some(walkAnim)
+          walkAnim.play()
 
       fenwickView.update(event, replayState)
       smoothScrollToActiveSlot()
@@ -287,7 +290,8 @@ object MovieView:
       scheduler,
       event =>
         replayState.applyEvent(event)
-        renderState(event)
+        try renderState(event)
+        catch case ex: Throwable => ex.printStackTrace()
     )
 
     def controlButton(title: String)(action: => Unit): Button =

@@ -74,16 +74,18 @@ final class MovieActor:
     lanePane.prefHeight = h
 
   def clearBubbleImmediate(): Unit =
-    bubbleFade.foreach(_.stop())
+    val currentFade = bubbleFade
     bubbleFade = None
+    currentFade.foreach(a => scala.util.Try(a.stop()))
     speechBubble.text = ""
     speechBubble.opacity = 1.0
     speechBubble.visible = false
     speechBubble.managed = false
 
   def setBubble(textOpt: Option[String]): Unit =
-    bubbleFade.foreach(_.stop())
+    val currentFade = bubbleFade
     bubbleFade = None
+    currentFade.foreach(a => scala.util.Try(a.stop()))
     textOpt match
       case Some(txt) if txt.nonEmpty =>
         val wasHidden = !speechBubble.visible.value
@@ -118,14 +120,16 @@ final class MovieActor:
           clearBubbleImmediate()
 
   def stopAnimations(): Unit =
-    walkAnimation.foreach(_.stop())
+    val currentWalk = walkAnimation
     walkAnimation = None
+    currentWalk.foreach(a => scala.util.Try(a.stop()))
     stopIdleBreathing()
     resetBodyTransforms()
 
   private def stopIdleBreathing(): Unit =
-    idleBreathing.foreach(_.stop())
+    val currentIdle = idleBreathing
     idleBreathing = None
+    currentIdle.foreach(a => scala.util.Try(a.stop()))
 
   private def resetBodyTransforms(): Unit =
     spriteHolder.translateY = 0.0
