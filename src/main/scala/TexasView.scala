@@ -13,6 +13,9 @@ object TexasView:
   private val EventLimit = 240
   private val FramesPerLeg = 10
   private val Sample = "3\n1 1\n2 -2\n5 -1\n0 0\n9 0"
+  private val CampusLegend =
+    "Casa: dormitorio · Edificio: aula · Árboles numerados: sombra\nLínea discontinua: evaluación · Sendero amarillo: ruta óptima"
+  private val DirectRoute = "Ruta directa, sin paradas a la sombra"
 
   private enum Step:
     case Ready
@@ -65,7 +68,7 @@ object TexasView:
     input.setTooltip(new Tooltip("Cantidad de sombras, pares x y de las sombras, dormitorio y aula."))
     val hint = new Label("Cantidad · sombras\nDormitorio · aula")
     val editor = new FxVBox(5, new Label("Coordenadas (x y)"), input, hint, button("Ejecutar")(runInput()))
-    legend.setText("Casa: dormitorio · Edificio: aula · Árboles: sombra\nTramo evaluado: discontinuo · Ruta óptima: verde")
+    legend.setText(CampusLegend)
     HBox.setHgrow(mapPanel, Priority.ALWAYS)
     status.setWrapText(true)
     costs.setWrapText(true)
@@ -94,8 +97,10 @@ object TexasView:
       summary.setText("")
       Try(TexasSummers.parse(input.getText.linesIterator)) match
         case Failure(error: IllegalArgumentException) if !error.isInstanceOf[NumberFormatException] =>
+          map.showInvalid()
           status.setText(error.getMessage.stripPrefix("requirement failed: "))
         case Failure(_) =>
+          map.showInvalid()
           status.setText("Ingresa la cantidad de sombras y un par de enteros por punto.")
         case Success(value) =>
           campus = value
@@ -151,13 +156,13 @@ object TexasView:
       viewSwitch.setText(if graphVisible then "Volver al campus" else "Ver grafo de Dijkstra")
       legend.setText(if graphVisible then
         "Naranja discontinuo: evaluación · Azul: predecesor\nVerde: ruta · Círculo relleno: fijado · Número inferior: costo"
-      else "Casa: dormitorio · Edificio: aula · Árboles: sombra\nTramo evaluado: discontinuo · Ruta óptima: verde")
+      else CampusLegend)
       loadRemaining()
       if searchSteps.nonEmpty && searchPosition == searchSteps.size then
         if graphVisible then
           if graphPosition == 0 then status.setText("Reconstrucción lista · Desde el aula")
           else describeGraph(graphSteps(graphPosition - 1))
-        else if walkPosition == 0 then status.setText("Ruta óptima")
+        else if walkPosition == 0 then status.setText(campusRouteTitle)
         else describeWalk(walkSteps(walkPosition - 1))
 
     private def name(index: Int): String =
@@ -201,7 +206,7 @@ object TexasView:
           costs.setTooltip(if result.shadeIndices.size > 12 then
             new Tooltip(result.shadeIndices.grouped(12).map(_.mkString(" → ")).mkString("\n"))
           else null)
-          status.setText(if graphVisible then "Reconstrucción lista · Desde el aula" else "Ruta óptima")
+          status.setText(if graphVisible then "Reconstrucción lista · Desde el aula" else campusRouteTitle)
           costs.setText(s"Sombras · $stops   |   Costo total · ${result.cost}")
         case walk @ Step.Walk(from, to, frame, _) =>
           walkPosition += 1
@@ -216,8 +221,12 @@ object TexasView:
       delayMillis = if walk.shadeStop then 360 else 35
       if walk.shadeStop then status.setText(s"Pausa a la sombra · ${name(walk.to)}")
       else if walk.frame == FramesPerLeg && walk.to == campus.shade.size + 1 then
-        status.setText("Llegada al aula")
+        status.setText(if walkSteps.size == FramesPerLeg then s"$DirectRoute · Llegada al aula" else "Llegada al aula")
+      else if walkSteps.size == FramesPerLeg then status.setText(DirectRoute)
       else status.setText(s"Recorrido · ${name(walk.from)} → ${name(walk.to)}")
+
+    private def campusRouteTitle: String =
+      if walkSteps.size == FramesPerLeg then DirectRoute else "Ruta óptima"
 
     private def describeGraph(step: Step): Unit =
       delayMillis = 500
