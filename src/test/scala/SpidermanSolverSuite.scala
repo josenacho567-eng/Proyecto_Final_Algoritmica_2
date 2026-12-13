@@ -1,8 +1,21 @@
 class SpidermanSolverSuite extends munit.FunSuite:
+  test("walking sprites appear only on roofs and climbing ends at the top pose"):
+    assertEquals((0 until 8).map(SpidermanPose.roof).toVector,
+      Vector(1, 1, 2, 2, 3, 3, 2, 2))
+    assertEquals((1 to 5).map(SpidermanPose.climb(_, 5)).toVector,
+      Vector(4, 5, 5, 4, 6))
+    assertEquals(SpidermanPose.Original, 0)
+
   test("the next building leaves room after descending, except at a neighboring roof"):
     assertEquals(SpidermanGeometry.gapAfterDescent(Some('U'), 34), 34.0)
     assertEquals(SpidermanGeometry.gapAfterDescent(Some('D'), 34), 0.0)
     assertEquals(SpidermanGeometry.gapAfterDescent(None, 34), 0.0)
+
+  test("the climber overlaps the left corner and reaches the right edge after the roof"):
+    val left = 100.0
+    val climber = SpidermanGeometry.climbingCenter(left, 34)
+    assert(climber - 17 < left && climber + 17 > left)
+    assertEquals(SpidermanGeometry.descendingCenter(left, 34), left + 90 + 17)
 
   private def checkRoute(distances: Seq[Int], expectedPeak: Int): Unit =
     val solution = SpidermanSolver.solve(distances).getOrElse(fail("Expected a solution"))
