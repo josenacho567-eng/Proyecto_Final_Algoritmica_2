@@ -17,6 +17,13 @@ class SpidermanSolverSuite extends munit.FunSuite:
     assert(climber - 17 < left && climber + 17 > left)
     assertEquals(SpidermanGeometry.descendingCenter(left, 34), left + 90 + 17)
 
+  test("short climbs and descents move on every animation frame"):
+    val climb = (0 to 20).map(SpidermanGeometry.interpolate(2, 3, _, 20))
+    val descent = (0 to 20).map(SpidermanGeometry.interpolate(3, 2, _, 20))
+    assertEquals((climb.head, climb.last), (2.0, 3.0))
+    assertEquals(descent, climb.reverse)
+    assert(climb.sliding(2).forall(pair => pair.head < pair.last))
+
   private def checkRoute(distances: Seq[Int], expectedPeak: Int): Unit =
     val solution = SpidermanSolver.solve(distances).getOrElse(fail("Expected a solution"))
     assertEquals(solution.directions.length, distances.length)

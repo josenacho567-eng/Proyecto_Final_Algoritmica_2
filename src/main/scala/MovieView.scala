@@ -30,7 +30,8 @@ object MovieView:
       promptText = "Ej: 3 1 1"
     HBox.setHgrow(requestsField, Priority.Always)
 
-    val loadButton = new Button("Cargar y resolver")
+    val loadButton = new Button("Cargar y resolver"):
+      styleClass.add("app-primary")
     val errorLabel = new Label(""):
       style = "-fx-text-fill: #dc2626; -fx-font-weight: bold;"
       visible = false
@@ -342,6 +343,7 @@ object MovieView:
       loadButton
     ):
       alignment = Pos.CenterLeft
+      styleClass.add("app-card")
 
     val controlsRow = new HBox(
       8,
@@ -362,6 +364,7 @@ object MovieView:
       countBadge
     ):
       alignment = Pos.CenterLeft
+      styleClass.add("app-card")
 
     val root = new VBox(
       10,
@@ -376,6 +379,7 @@ object MovieView:
       allCountsArea
     ):
       padding = Insets(14)
+      styleClass.add("app-pane")
 
     Option(getClass.getResource(ThemeResourcePath)).foreach { url =>
       root.stylesheets.add(url.toExternalForm)

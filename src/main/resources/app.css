@@ -1,0 +1,130 @@
+.root {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-accent: #5145cd;
+    -fx-focus-color: #5145cd;
+    -fx-faint-focus-color: #5145cd26;
+}
+
+.app-workspace {
+    -fx-background-color: #f3f5f9;
+}
+
+.app-header {
+    -fx-background-color: #151d33;
+    -fx-padding: 13 22;
+}
+
+.app-title {
+    -fx-text-fill: #f8fafc;
+    -fx-font-size: 21px;
+    -fx-font-weight: bold;
+}
+
+.app-navigation {
+    -fx-tab-min-height: 33;
+    -fx-open-tab-animation: none;
+    -fx-close-tab-animation: none;
+}
+
+.app-navigation > .tab-header-area {
+    -fx-padding: 8 18 0 18;
+}
+
+.app-navigation > .tab-header-area > .tab-header-background {
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent transparent #dce2ed transparent;
+}
+
+.app-navigation > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8 8 0 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 0 14;
+}
+
+.app-navigation > .tab-header-area > .headers-region > .tab:hover {
+    -fx-background-color: #f3f2fc;
+}
+
+.app-navigation > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: #eeecfd;
+    -fx-border-color: transparent transparent #5145cd transparent;
+}
+
+.app-navigation .tab-label {
+    -fx-text-fill: #475569;
+    -fx-font-weight: bold;
+}
+
+.app-navigation .tab:selected .tab-label {
+    -fx-text-fill: #3e33a4;
+}
+
+.app-pane > .label {
+    -fx-text-fill: #26344b;
+}
+
+.app-card,
+.app-pane .app-viewport {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 10;
+    -fx-border-color: #dce2ed;
+    -fx-border-radius: 10;
+}
+
+.app-card {
+    -fx-padding: 9 12;
+}
+
+.app-workspace .app-card .button,
+.app-workspace .app-card .toggle-button {
+    -fx-background-color: #f1f3f9;
+    -fx-background-insets: 0;
+    -fx-background-radius: 7;
+    -fx-border-color: transparent;
+    -fx-border-radius: 7;
+    -fx-text-fill: #29354b;
+    -fx-padding: 6 10;
+    -fx-cursor: hand;
+}
+
+.app-workspace .app-card .button:hover,
+.app-workspace .app-card .toggle-button:hover {
+    -fx-background-color: #e6e8f8;
+}
+
+.app-workspace .app-card .button.app-primary,
+.app-workspace .app-card .toggle-button:selected {
+    -fx-background-color: #5145cd;
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+}
+
+.app-workspace .app-card .button.app-primary:hover {
+    -fx-background-color: #4035ad;
+}
+
+.app-workspace .app-card .button:focused,
+.app-workspace .app-card .toggle-button:focused {
+    -fx-border-color: #5145cd;
+}
+
+.app-workspace .app-card .button.app-primary:focused,
+.app-workspace .app-card .toggle-button:selected:focused {
+    -fx-border-color: #1e174f;
+}
+
+.app-workspace .app-card .button:disabled,
+.app-workspace .app-card .toggle-button:disabled {
+    -fx-opacity: 0.55;
+    -fx-cursor: default;
+}
+
+.app-workspace .text-field,
+.app-workspace .text-area {
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+}

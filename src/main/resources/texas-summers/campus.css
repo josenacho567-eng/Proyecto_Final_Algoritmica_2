@@ -1,7 +1,7 @@
 .texas-scroll,
 .texas-scroll > .viewport,
 .texas-campus {
-    -fx-background-color: #f5f2e9;
+    -fx-background-color: #f3f5f9;
 }
 
 .texas-scroll {
@@ -10,7 +10,7 @@
 }
 
 .texas-campus .label {
-    -fx-text-fill: #292822;
+    -fx-text-fill: #26344b;
 }
 
 .texas-campus .texas-heading,
@@ -21,7 +21,7 @@
 .texas-campus .texas-heading,
 .texas-campus .texas-muted {
     -fx-font-size: 11px;
-    -fx-text-fill: #554d43;
+    -fx-text-fill: #536177;
 }
 
 .texas-campus .texas-view-title {
@@ -33,20 +33,20 @@
 .texas-campus .texas-map-panel,
 .texas-campus .texas-result {
     -fx-border-width: 1;
-    -fx-border-radius: 6;
-    -fx-background-radius: 6;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
 }
 
 .texas-campus .texas-editor {
     -fx-padding: 7;
-    -fx-background-color: #fffdfa;
-    -fx-border-color: #d9d0bf;
+    -fx-background-color: #ffffff;
+    -fx-border-color: #dce2ed;
 }
 
 .texas-campus .text-area {
     -fx-font-family: "Monospaced";
     -fx-control-inner-background: #ffffff;
-    -fx-text-fill: #292822;
+    -fx-text-fill: #26344b;
     -fx-highlight-fill: #875521;
     -fx-highlight-text-fill: white;
     -fx-focus-color: #965c20;
@@ -71,8 +71,8 @@
 
 .texas-campus .texas-result {
     -fx-padding: 4 7;
-    -fx-background-color: #fffdfa;
-    -fx-border-color: #d9d0bf;
+    -fx-background-color: #ffffff;
+    -fx-border-color: #dce2ed;
 }
 
 .texas-campus .texas-route {
@@ -100,7 +100,7 @@
 
 .texas-campus .button {
     -fx-padding: 3 8;
-    -fx-background-color: #fffdfa;
+    -fx-background-color: #ffffff;
     -fx-background-radius: 4;
     -fx-border-radius: 4;
     -fx-border-width: 1;
@@ -113,23 +113,23 @@
 }
 
 .texas-campus .button:focused {
-    -fx-border-color: #204d76;
-    -fx-effect: dropshadow(gaussian, #204d7666, 4, 0.55, 0, 0);
+    -fx-border-color: #5145cd;
+    -fx-effect: dropshadow(gaussian, #5145cd66, 4, 0.55, 0, 0);
 }
 
 .texas-campus .button.texas-primary {
-    -fx-background-color: #85511d;
-    -fx-border-color: #85511d;
+    -fx-background-color: #5145cd;
+    -fx-border-color: #5145cd;
     -fx-text-fill: #ffffff;
     -fx-font-weight: bold;
 }
 
 .texas-campus .button.texas-primary:hover {
-    -fx-background-color: #6e4017;
+    -fx-background-color: #4035ad;
 }
 
 .texas-campus .button.texas-primary:focused {
-    -fx-border-color: #204d76;
+    -fx-border-color: #5145cd;
 }
 
 .texas-campus .button.texas-view-switch {
@@ -143,7 +143,7 @@
 
 .texas-campus .button.texas-view-switch:focused,
 .texas-campus .texas-map-panel:graph .button.texas-view-switch:focused {
-    -fx-border-color: #204d76;
+    -fx-border-color: #5145cd;
 }
 
 .texas-campus .button:disabled,
