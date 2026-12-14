@@ -1,7 +1,8 @@
 import javafx.animation.PauseTransition
 import javafx.concurrent.Task
+import javafx.css.PseudoClass
 import javafx.geometry.Insets
-import javafx.scene.control.{Button, Label, TextArea, Tooltip}
+import javafx.scene.control.{Button, Label, ScrollPane, TextArea, Tooltip}
 import javafx.scene.layout.{FlowPane, HBox, Priority, Region, VBox as FxVBox}
 import javafx.util.Duration
 import scala.util.{Failure, Success, Try}
@@ -16,7 +17,9 @@ object TexasView:
   private val ShadeWaitTicks = 9
   private val Sample = "3\n1 1\n2 -2\n5 -1\n0 0\n9 0"
   private val CampusLegend =
-    "Casa: dormitorio · Edificio: aula · Árboles numerados: sombra\nLínea discontinua: evaluación · Sendero amarillo: ruta óptima"
+    "Casa: dormitorio · Edificio: aula · Árbol: sombra\nDiscontinua: evaluación · Amarillo: ruta"
+  private val GraphLegend =
+    "Naranja: evaluación · Azul: predecesor\nVerde: ruta · Relleno: fijado · Debajo: costo"
   private val DirectRoute = "Ruta directa, sin paradas a la sombra"
 
   private enum Step:
@@ -27,17 +30,32 @@ object TexasView:
     case Backtrack(from: Int, to: Int)
     case ForwardRoute
 
-  def create(): VBox = new VBox(new CampusPane)
+  def create(): VBox =
+    val scroll = new ScrollPane(new CampusPane)
+    scroll.getStyleClass.add("texas-scroll")
+    scroll.getStylesheets.add(getClass.getResource("/texas-summers/campus.css").toExternalForm)
+    scroll.setFitToWidth(true)
+    scroll.setFitToHeight(true)
+    scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER)
+    val root = new FxVBox(scroll)
+    FxVBox.setVgrow(scroll, Priority.ALWAYS)
+    new VBox(root)
 
   private final class CampusPane extends FxVBox(7):
     private val input = new TextArea(Sample)
     private val map = new TexasCampusMap
     private val graph = new TexasGraphView
     private val legend = new Label
-    private val mapPanel = new FxVBox(4, map, legend)
+    private val viewport = new FxVBox(map)
+    private val viewTitle = new Label("Campus")
+    private val graphStyle = PseudoClass.getPseudoClass("graph")
+    private val mapPanel = new FxVBox(4)
     private val status = new Label
     private val costs = new Label
-    private val summary = new Label
+    private val validation = new Label
+    private val partialNotice = new Label
+    private val routeStops = new Label
+    private val routeCost = new Label
     private var campus = TexasSummers.parse(Sample.linesIterator)
     private var pending: Option[Task[Trace]] = None
     private var delayMillis = 340
@@ -62,35 +80,83 @@ object TexasView:
       button("Pausar")(player.pause()), button("Siguiente")(player.next()),
       button("Reiniciar")(restartPlayback()))
     private val controls = new FlowPane(6, 5)
-    controls.getChildren.addAll((playbackButtons :+ viewSwitch)*)
+    controls.getChildren.addAll(playbackButtons*)
     controls.setMinHeight(Region.USE_PREF_SIZE)
 
-    setPadding(new Insets(9, 12, 9, 12))
+    setPadding(new Insets(8, 10, 8, 10))
     getStyleClass.add("texas-campus")
-    getStylesheets.add(getClass.getResource("/texas-summers/campus.css").toExternalForm)
     input.setPrefColumnCount(15)
-    input.setPrefRowCount(7)
-    input.setMinHeight(44)
+    input.setPrefRowCount(6)
+    input.setMinHeight(42)
     input.setTooltip(new Tooltip("Cantidad de sombras, pares x y de las sombras, dormitorio y aula."))
     val hint = new Label("Cantidad · sombras\nDormitorio · aula")
-    val editor = new FxVBox(5, new Label("Coordenadas (x y)"), input, hint, button("Ejecutar")(runInput()))
-    editor.setMinWidth(125)
-    editor.setPrefWidth(195)
+    hint.getStyleClass.add("texas-muted")
+    hint.setMinHeight(Region.USE_PREF_SIZE)
+    val run = button("Ejecutar")(runInput())
+    run.getStyleClass.add("texas-primary")
+    run.setMaxWidth(Double.MaxValue)
+    validation.getStyleClass.add("texas-validation")
+    validation.setWrapText(true)
+    validation.setMinHeight(Region.USE_PREF_SIZE)
+    validation.setMaxWidth(Double.MaxValue)
+    hideWhenEmpty(validation)
+    val editor = new FxVBox(5, heading("Coordenadas (x y)"), input, hint, run, validation)
+    editor.getStyleClass.add("texas-editor")
+    editor.setMinWidth(126)
+    editor.setPrefWidth(184)
     editor.setMaxHeight(Region.USE_PREF_SIZE)
+    viewTitle.getStyleClass.add("texas-view-title")
+    viewSwitch.getStyleClass.add("texas-view-switch")
+    val viewHeader = new FlowPane(9, 4, viewTitle, viewSwitch)
+    viewHeader.setMinHeight(Region.USE_PREF_SIZE)
     legend.setText(CampusLegend)
+    legend.getStyleClass.add("texas-muted")
     legend.setWrapText(true)
     legend.setMinHeight(Region.USE_PREF_SIZE)
+    mapPanel.getStyleClass.add("texas-map-panel")
+    mapPanel.getChildren.addAll(viewHeader, viewport, legend)
     HBox.setHgrow(mapPanel, Priority.ALWAYS)
+    FxVBox.setVgrow(viewport, Priority.ALWAYS)
     FxVBox.setVgrow(map, Priority.ALWAYS)
     FxVBox.setVgrow(graph, Priority.ALWAYS)
-    val content = new HBox(12, editor, mapPanel)
+    val content = new HBox(8, editor, mapPanel)
     FxVBox.setVgrow(content, Priority.ALWAYS)
+
     status.setWrapText(true)
     costs.setWrapText(true)
-    summary.setWrapText(true)
-    summary.getStyleClass.add("texas-summary")
-    getChildren.addAll(content, controls, status, costs, summary)
+    partialNotice.setWrapText(true)
+    partialNotice.getStyleClass.add("texas-notice")
+    costs.getStyleClass.add("texas-detail")
+    routeCost.getStyleClass.add("texas-detail")
+    Seq(costs, routeCost, partialNotice).foreach(hideWhenEmpty)
+    val stepCard = resultCard("Paso actual", status, costs)
+    val routeCard = resultCard("Ruta final", routeStops, routeCost)
+    routeCard.getStyleClass.add("texas-route")
+    val results = new HBox(6, stepCard, routeCard)
+    val footer = new FxVBox(4, controls, results, partialNotice)
+    getChildren.addAll(content, footer)
+    widthProperty.addListener((_, _, width) =>
+      val compact = width.doubleValue() < 540
+      input.setPrefRowCount(if compact then 4 else 6)
+    )
     runInput()
+
+    private def heading(title: String): Label =
+      val label = new Label(title)
+      label.getStyleClass.add("texas-heading")
+      label
+
+    private def resultCard(title: String, primary: Label, detail: Label): FxVBox =
+      val card = new FxVBox(2, heading(title), primary, detail)
+      card.getStyleClass.add("texas-result")
+      card.setMinWidth(0)
+      card.setPrefWidth(0)
+      HBox.setHgrow(card, Priority.ALWAYS)
+      card
+
+    private def hideWhenEmpty(label: Label): Unit =
+      label.visibleProperty.bind(label.textProperty.isNotEmpty)
+      label.managedProperty.bind(label.visibleProperty)
 
     private def button(title: String)(action: => Unit): Button =
       val control = new Button(title)
@@ -109,14 +175,14 @@ object TexasView:
       graph.reset(campus)
       costs.setText("")
       costs.setTooltip(null)
-      summary.setText("")
+      validation.setText("")
+      partialNotice.setText("")
+      clearResult()
       Try(TexasSummers.parse(input.getText.linesIterator)) match
         case Failure(error: IllegalArgumentException) if !error.isInstanceOf[NumberFormatException] =>
-          map.showInvalid()
-          status.setText(error.getMessage.stripPrefix("requirement failed: "))
+          showValidation(error.getMessage.stripPrefix("requirement failed: "))
         case Failure(_) =>
-          map.showInvalid()
-          status.setText("Ingresa la cantidad de sombras y un par de enteros por punto.")
+          showValidation("Ingresa la cantidad de sombras y un par de enteros por punto.")
         case Success(value) =>
           campus = value
           map.load(value)
@@ -143,16 +209,27 @@ object TexasView:
               searchSteps = Vector(Step.Ready) ++ trace.events.map(Step.Search.apply) :+
                 Step.Optimal(result, route)
               if trace.partial then
-                summary.setText(s"Reproducción parcial · ${trace.events.size} eventos · ruta completa")
+                partialNotice.setText(s"Reproducción parcial · ${trace.events.size} eventos · ruta completa")
               playbackButtons.foreach(_.setDisable(false))
               restartPlayback()
           job.setOnFailed: _ =>
             if pending.contains(job) then
               pending = None
-              status.setText("No se pudo calcular la ruta.")
+              showValidation("No se pudo calcular la ruta.")
           val worker = new Thread(job, "texas-summers")
           worker.setDaemon(true)
           worker.start()
+
+    private def showValidation(message: String): Unit =
+      map.showInvalid()
+      validation.setText(message)
+      status.setText("Sin ejecución")
+
+    private def clearResult(): Unit =
+      routeStops.setText("Pendiente")
+      routeStops.setTooltip(null)
+      routeCost.setText("")
+      routeCost.setTooltip(null)
 
     private def loadRemaining(): Unit =
       val tail = if graphVisible then graphSteps.iterator.drop(graphPosition)
@@ -169,11 +246,11 @@ object TexasView:
     private def switchView(): Unit =
       player.pause()
       graphVisible = !graphVisible
-      mapPanel.getChildren.set(0, if graphVisible then graph else map)
+      viewport.getChildren.set(0, if graphVisible then graph else map)
+      mapPanel.pseudoClassStateChanged(graphStyle, graphVisible)
+      viewTitle.setText(if graphVisible then "Grafo de Dijkstra" else "Campus")
       viewSwitch.setText(if graphVisible then "Volver al campus" else "Ver grafo de Dijkstra")
-      legend.setText(if graphVisible then
-        "Naranja discontinuo: evaluación · Azul: predecesor\nVerde: ruta · Círculo relleno: fijado · Número inferior: costo"
-      else CampusLegend)
+      legend.setText(if graphVisible then GraphLegend else CampusLegend)
       loadRemaining()
       if searchSteps.nonEmpty && searchPosition == searchSteps.size then
         if graphVisible then
@@ -197,6 +274,7 @@ object TexasView:
           status.setText("Dijkstra listo")
           costs.setText("")
           costs.setTooltip(null)
+          clearResult()
         case Step.Search(event @ Event.Settled(node, cost)) =>
           searchPosition += 1
           graph.record(event)
@@ -220,11 +298,14 @@ object TexasView:
           val stops = if result.shadeIndices.isEmpty then "-" else if result.shadeIndices.size <= 12 then
             result.shadeIndices.mkString(" → ")
           else s"${result.shadeIndices.take(12).mkString(" → ")} … (${result.shadeIndices.size} paradas)"
-          costs.setTooltip(if result.shadeIndices.size > 12 then
-            new Tooltip(result.shadeIndices.grouped(12).map(_.mkString(" → ")).mkString("\n"))
-          else null)
+          routeStops.setText(s"Sombras · $stops")
+          routeStops.setTooltip(new Tooltip(if result.shadeIndices.isEmpty then "Sin paradas a la sombra"
+            else result.shadeIndices.grouped(12).map(_.mkString(" → ")).mkString("\n")))
+          val total = s"Costo total · ${result.cost}"
+          routeCost.setText(total)
+          routeCost.setTooltip(new Tooltip(total))
+          costs.setText("")
           status.setText(if graphVisible then "Reconstrucción lista · Desde el aula" else campusRouteTitle)
-          costs.setText(s"Sombras · $stops   |   Costo total · ${result.cost}")
         case walk @ Step.Walk(from, to, frame, _) =>
           walkPosition += 1
           map.walk(from, to, frame.toDouble / FramesPerLeg, tick = walkPosition)
