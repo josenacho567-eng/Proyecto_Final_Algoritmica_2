@@ -12,6 +12,8 @@ import TexasSummers.{Campus, Event, Result, Trace}
 object TexasView:
   private val EventLimit = 240
   private val FramesPerLeg = 10
+  private val WalkTickMillis = 35
+  private val ShadeWaitTicks = 9
   private val Sample = "3\n1 1\n2 -2\n5 -1\n0 0\n9 0"
   private val CampusLegend =
     "Casa: dormitorio · Edificio: aula · Árboles numerados: sombra\nLínea discontinua: evaluación · Sendero amarillo: ruta óptima"
@@ -117,8 +119,10 @@ object TexasView:
               val result = trace.result
               val route = Vector(value.shade.size) ++ result.shadeIndices :+ (value.shade.size + 1)
               walkSteps = route.iterator.zip(route.iterator.drop(1)).flatMap { (from, to) =>
-                (1 to FramesPerLeg).iterator.map[Step.Walk]: frame =>
-                  Step.Walk(from, to, frame, frame == FramesPerLeg && to < value.shade.size)
+                val stopsAtShade = to < value.shade.size
+                val ticks = FramesPerLeg + (if stopsAtShade then ShadeWaitTicks else 0)
+                (1 to ticks).iterator.map[Step.Walk]: tick =>
+                  Step.Walk(from, to, tick.min(FramesPerLeg), stopsAtShade && tick >= FramesPerLeg)
               }.toVector
               val reverse = route.reverseIterator
               graphSteps = reverse.zip(route.reverseIterator.drop(1))
@@ -198,7 +202,7 @@ object TexasView:
           searchPosition += 1
           delayMillis = 500
           map.show(optimal = route)
-          map.walk(route.head, route.head, 0)
+          map.walk(route.head, route.head, 0, tick = 0)
           graph.reconstruct(route, result.cost)
           val stops = if result.shadeIndices.isEmpty then "-" else if result.shadeIndices.size <= 12 then
             result.shadeIndices.mkString(" → ")
@@ -210,7 +214,7 @@ object TexasView:
           costs.setText(s"Sombras · $stops   |   Costo total · ${result.cost}")
         case walk @ Step.Walk(from, to, frame, _) =>
           walkPosition += 1
-          map.walk(from, to, frame.toDouble / FramesPerLeg)
+          map.walk(from, to, frame.toDouble / FramesPerLeg, tick = walkPosition)
           describeWalk(walk)
         case step =>
           graphPosition += 1
@@ -218,7 +222,7 @@ object TexasView:
           describeGraph(step)
 
     private def describeWalk(walk: Step.Walk): Unit =
-      delayMillis = if walk.shadeStop then 360 else 35
+      delayMillis = WalkTickMillis
       if walk.shadeStop then status.setText(s"Pausa a la sombra · ${name(walk.to)}")
       else if walk.frame == FramesPerLeg && walk.to == campus.shade.size + 1 then
         status.setText(if walkSteps.size == FramesPerLeg then s"$DirectRoute · Llegada al aula" else "Llegada al aula")

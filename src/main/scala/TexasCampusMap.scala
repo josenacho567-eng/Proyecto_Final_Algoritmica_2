@@ -22,17 +22,18 @@ final class TexasCampusMap extends StackPane:
   private val classroom = sprite("edificio")
   private val tree = sprite("arbol")
   private val rock = sprite("roca")
-  private val right = sprite("mario_der")
-  private val left = sprite("mario_izq")
+  // Center of the planted foot on the bottom row of each source PNG.
+  private val marioFrames = Vector((sprite("mario_der"), 49), (sprite("mario_izq"), 78))
   private val impossible = sprite("imposible")
+
+  private case class Student(from: Int, to: Int, progress: Double, tick: Int)
 
   private var campus: Option[Campus] = None
   private var current = -1
   private var edge: Option[(Int, Int, Boolean)] = None
   private var route = Vector.empty[Int]
   private var positions = Vector.empty[(Int, Int)]
-  private var student: Option[(Int, Int, Double)] = None
-  private var facingRight = true
+  private var student: Option[Student] = None
   private var invalid = false
 
   setMinSize(140, MapHeight)
@@ -54,7 +55,6 @@ final class TexasCampusMap extends StackPane:
     edge = evaluated
     route = optimal
     student = None
-    facingRight = true
     invalid = false
     redraw()
 
@@ -62,10 +62,8 @@ final class TexasCampusMap extends StackPane:
     invalid = true
     redraw()
 
-  def walk(from: Int, to: Int, progress: Double): Unit =
-    val dx = positions(to)._1 - positions(from)._1
-    if dx != 0 then facingRight = dx > 0
-    student = Some((from, to, progress))
+  def walk(from: Int, to: Int, progress: Double, tick: Int): Unit =
+    student = Some(Student(from, to, progress, tick))
     drawStudent()
 
   private def sprite(name: String): Image =
@@ -84,16 +82,23 @@ final class TexasCampusMap extends StackPane:
 
   private def drawSprite(layer: GraphicsContext, image: Image, x: Double, y: Double, height: Int): Unit =
     val width = height * image.getWidth / image.getHeight
-    layer.drawImage(image, math.round(x - width / 2).toDouble, math.round(y - height).toDouble, width, height)
+    val leftEdge = math.round(x - width / 2).toDouble
+    val top = math.round(y - height).toDouble
+    layer.drawImage(image, leftEdge, top, width, height)
 
   private def drawStudent(): Unit =
     marker.clearRect(0, 0, overlay.getWidth, overlay.getHeight)
-    student.foreach: (from, to, progress) =>
+    student.foreach: pose =>
+      val Student(from, to, progress, tick) = pose
       val (x1, y1) = positions(from)
       val (x2, y2) = positions(to)
       val x = x1 + (x2 - x1) * progress
       val y = y1 + (y2 - y1) * progress
-      drawSprite(marker, if facingRight then right else left, x, y, 33)
+      val (image, footX) = marioFrames((tick / 3) % marioFrames.size)
+      val height = 33.0
+      val scale = height / image.getHeight
+      marker.drawImage(image, math.round(x).toDouble - footX * scale,
+        math.round(y).toDouble - height, image.getWidth * scale, height)
 
   private def locate(value: Campus, width: Int): Vector[(Int, Int)] =
     val points = value.points
