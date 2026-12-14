@@ -2,7 +2,7 @@ import javafx.animation.PauseTransition
 import javafx.concurrent.Task
 import javafx.geometry.Insets
 import javafx.scene.control.{Button, Label, TextArea, Tooltip}
-import javafx.scene.layout.{HBox, Priority, VBox as FxVBox}
+import javafx.scene.layout.{FlowPane, HBox, Priority, Region, VBox as FxVBox}
 import javafx.util.Duration
 import scala.util.{Failure, Success, Try}
 import scalafx.scene.layout.VBox
@@ -58,25 +58,38 @@ object TexasView:
 
     private val player = new Player[Step](scheduler, showStep)
     private val viewSwitch = button("Ver grafo de Dijkstra")(switchView())
-    private val playback = new HBox(6, button("Reproducir")(player.play()),
+    private val playbackButtons = Seq(button("Reproducir")(player.play()),
       button("Pausar")(player.pause()), button("Siguiente")(player.next()),
       button("Reiniciar")(restartPlayback()))
+    private val controls = new FlowPane(6, 5)
+    controls.getChildren.addAll((playbackButtons :+ viewSwitch)*)
+    controls.setMinHeight(Region.USE_PREF_SIZE)
 
     setPadding(new Insets(9, 12, 9, 12))
     getStyleClass.add("texas-campus")
     getStylesheets.add(getClass.getResource("/texas-summers/campus.css").toExternalForm)
     input.setPrefColumnCount(15)
     input.setPrefRowCount(7)
+    input.setMinHeight(44)
     input.setTooltip(new Tooltip("Cantidad de sombras, pares x y de las sombras, dormitorio y aula."))
     val hint = new Label("Cantidad · sombras\nDormitorio · aula")
     val editor = new FxVBox(5, new Label("Coordenadas (x y)"), input, hint, button("Ejecutar")(runInput()))
+    editor.setMinWidth(125)
+    editor.setPrefWidth(195)
+    editor.setMaxHeight(Region.USE_PREF_SIZE)
     legend.setText(CampusLegend)
+    legend.setWrapText(true)
+    legend.setMinHeight(Region.USE_PREF_SIZE)
     HBox.setHgrow(mapPanel, Priority.ALWAYS)
+    FxVBox.setVgrow(map, Priority.ALWAYS)
+    FxVBox.setVgrow(graph, Priority.ALWAYS)
+    val content = new HBox(12, editor, mapPanel)
+    FxVBox.setVgrow(content, Priority.ALWAYS)
     status.setWrapText(true)
     costs.setWrapText(true)
     summary.setWrapText(true)
     summary.getStyleClass.add("texas-summary")
-    getChildren.addAll(new HBox(12, editor, mapPanel), new HBox(12, playback, viewSwitch), status, costs, summary)
+    getChildren.addAll(content, controls, status, costs, summary)
     runInput()
 
     private def button(title: String)(action: => Unit): Button =
@@ -89,7 +102,7 @@ object TexasView:
       searchSteps = Vector.empty
       walkSteps = Vector.empty
       graphSteps = Vector.empty
-      playback.setDisable(true)
+      playbackButtons.foreach(_.setDisable(true))
       pending.foreach(_.cancel())
       pending = None
       map.show()
@@ -131,7 +144,7 @@ object TexasView:
                 Step.Optimal(result, route)
               if trace.partial then
                 summary.setText(s"Reproducción parcial · ${trace.events.size} eventos · ruta completa")
-              playback.setDisable(false)
+              playbackButtons.foreach(_.setDisable(false))
               restartPlayback()
           job.setOnFailed: _ =>
             if pending.contains(job) then

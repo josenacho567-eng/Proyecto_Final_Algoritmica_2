@@ -6,8 +6,9 @@ import javafx.scene.text.{Font, TextAlignment}
 import TexasSummers.{Campus, Event}
 
 final class TexasGraphView extends StackPane:
-  private val canvas = new Canvas(1, 218)
+  private val canvas = new Canvas
   private val pen = canvas.getGraphicsContext2D
+  private val background = Color.web("#eef3f9")
   private val ink = Color.web("#193047")
   private val evaluatedColor = Color.web("#ad4b15")
   private val predecessorColor = Color.web("#526fa3")
@@ -22,10 +23,18 @@ final class TexasGraphView extends StackPane:
   private var tracedEdges = 0
   private var forward = false
 
-  setMinSize(140, 218)
+  setMinSize(130, 96)
+  setPrefSize(500, 218)
+  canvas.setManaged(false)
   getChildren.add(canvas)
-  canvas.widthProperty.bind(widthProperty())
-  canvas.widthProperty.addListener((_, _, _) => redraw())
+
+  override protected def layoutChildren(): Unit =
+    val width = getWidth
+    val height = getHeight
+    if canvas.getWidth != width || canvas.getHeight != height then
+      canvas.setWidth(width)
+      canvas.setHeight(height)
+      redraw()
 
   def reset(campus: Campus): Unit =
     shadeCount = campus.shade.size
@@ -70,17 +79,22 @@ final class TexasGraphView extends StackPane:
   private def redraw(): Unit =
     val width = canvas.getWidth
     val height = canvas.getHeight
-    pen.setFill(Color.web("#eef3f9"))
+    pen.setFill(background)
     pen.fillRect(0, 0, width, height)
-    if costs.isEmpty || width < 140 then return
+    if costs.isEmpty || width <= 0 || height <= 0 then return
 
-    val left = 36.0
-    val right = width - 36
-    val innerWidth = math.max(1, right - left - 84)
+    val labelScale = (width / 520).min(height / 218).max(0.85).min(1.6)
+    val left = 36 * labelScale
+    val right = width - left
+    val innerWidth = (right - left - 72 * labelScale).max(1)
+    val innerHeight = (height - 58 * labelScale).max(1)
     val columnLimit = if shadeCount >= 3 then (shadeCount + 1) / 2 else shadeCount.max(1)
-    val columns = math.ceil(math.sqrt(shadeCount * innerWidth / 135)).toInt.max(1).min(columnLimit)
+    val columns = math.ceil(math.sqrt(shadeCount * innerWidth / innerHeight)).toInt.max(1).min(columnLimit)
     val rows = ((shadeCount + columns - 1) / columns).max(1)
-    val dense = innerWidth / columns < 48 || 138.0 / rows < 39
+    val columnSpacing = innerWidth / columns
+    val rowSpacing = innerHeight / rows
+    val dense = columnSpacing < 30 * labelScale || rowSpacing < 26 * labelScale ||
+      (shadeCount > 6 && (columnSpacing < 48 * labelScale || rowSpacing < 39 * labelScale))
     val activeRoute =
       if route.isEmpty then Vector.empty
       else if forward then route
@@ -97,12 +111,12 @@ final class TexasGraphView extends StackPane:
         val row = node / columns
         val inRow = (shadeCount - row * columns).min(columns)
         val x = width / 2 + (node % columns + (1 - inRow) / 2.0) * innerWidth / columns
-        val y = if rows == 1 then height / 2 - 44
-          else height / 2 + (row + (1 - rows) / 2.0) * 138 / rows
+        val y = if rows == 1 then height / 2 - innerHeight * 0.32
+          else height / 2 + (row + (1 - rows) / 2.0) * innerHeight / rows
         (x, y)
 
     def detailed(node: Int): Boolean = !dense || node >= shadeCount || relevant(node)
-    def radius(node: Int): Double = if detailed(node) then 14 else 2
+    def radius(node: Int): Double = if detailed(node) then 14 * labelScale else 2
 
     def arrow(from: Int, to: Int, color: Color, thickness: Double, dashed: Boolean = false): Unit =
       val (x1, y1) = position(from)
@@ -138,6 +152,8 @@ final class TexasGraphView extends StackPane:
         arrow(from, to, routeColor, if forward || index == tracedEdges - 1 then 3 else 1.5)
 
     pen.setTextAlign(TextAlignment.CENTER)
+    val fontSize = 11 * labelScale
+    pen.setFont(Font.font(fontSize))
     // Draw the labels of active nodes above the background of a dense graph.
     for nodes <- Seq(costs.indices.filterNot(detailed), costs.indices.filter(detailed)); node <- nodes do
       val (x, y) = position(node)
@@ -151,8 +167,13 @@ final class TexasGraphView extends StackPane:
       pen.strokeOval(x - r, y - r, 2 * r, 2 * r)
       if detailed(node) then
         pen.setFill(ink)
-        pen.setFont(Font.font(11))
         val label = if node == shadeCount then "Dormitorio" else if node == shadeCount + 1 then "Aula" else node.toString
-        pen.fillText(label, x, if node >= shadeCount then y - 20 else y + 4)
+        pen.fillText(label, x, if node >= shadeCount then y - 20 * labelScale else y + 4 * labelScale)
         val cost = costs(node).fold("∞")(_.toString)
-        pen.fillText(if cost.length <= 10 then cost else cost.take(9) + "…", x, y + 26)
+        val displayed = if cost.length <= 10 then cost else cost.take(9) + "…"
+        val baseline = y + radius(node) + fontSize + labelScale
+        val labelWidth = (displayed.length * 0.64 * fontSize + 4 * labelScale)
+        pen.setFill(background)
+        pen.fillRect(x - labelWidth / 2, baseline - fontSize, labelWidth, fontSize + 2 * labelScale)
+        pen.setFill(ink)
+        pen.fillText(displayed, x, baseline)
