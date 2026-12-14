@@ -7,13 +7,11 @@ import javafx.scene.text.{Font, FontWeight, TextAlignment}
 import TexasSummers.Campus
 
 final class TexasCampusMap extends StackPane:
-  private val MapHeight = 218
-  private val RoadPixel = 2
-  private val canvas = new Canvas(1, MapHeight)
-  private val overlay = new Canvas(1, MapHeight)
+  private val canvas = new Canvas
+  private val overlay = new Canvas
   private val pen = canvas.getGraphicsContext2D
   private val marker = overlay.getGraphicsContext2D
-  private val labelFont = Font.font("Monospaced", FontWeight.BOLD, 10)
+  private var renderScale = 1.0
   private val sand = makeSand()
   private val roadRim = Color.web("#b57925")
   private val roadCream = Color.web("#f8e888")
@@ -22,27 +20,37 @@ final class TexasCampusMap extends StackPane:
   private val classroom = sprite("edificio")
   private val tree = sprite("arbol")
   private val rock = sprite("roca")
-  private val right = sprite("mario_der")
-  private val left = sprite("mario_izq")
+  // Center of the planted foot on the bottom row of each source PNG.
+  private val marioFrames = Vector((sprite("mario_der"), 49), (sprite("mario_izq"), 78))
   private val impossible = sprite("imposible")
+
+  private case class Student(from: Int, to: Int, progress: Double, tick: Int)
 
   private var campus: Option[Campus] = None
   private var current = -1
   private var edge: Option[(Int, Int, Boolean)] = None
   private var route = Vector.empty[Int]
   private var positions = Vector.empty[(Int, Int)]
-  private var student: Option[(Int, Int, Double)] = None
-  private var facingRight = true
+  private var student: Option[Student] = None
   private var invalid = false
 
-  setMinSize(140, MapHeight)
+  setMinSize(130, 96)
+  setPrefSize(500, 218)
+  canvas.setManaged(false)
+  overlay.setManaged(false)
   getChildren.addAll(canvas, overlay)
   pen.setImageSmoothing(false)
   marker.setImageSmoothing(false)
-  canvas.widthProperty.bind(widthProperty())
-  overlay.widthProperty.bind(widthProperty())
-  canvas.widthProperty.addListener((_, _, _) => redraw())
-  overlay.widthProperty.addListener((_, _, _) => drawStudent())
+
+  override protected def layoutChildren(): Unit =
+    val width = getWidth
+    val height = getHeight
+    if canvas.getWidth != width || canvas.getHeight != height then
+      canvas.setWidth(width)
+      canvas.setHeight(height)
+      overlay.setWidth(width)
+      overlay.setHeight(height)
+      redraw()
 
   def load(value: Campus): Unit =
     campus = Some(value)
@@ -54,7 +62,6 @@ final class TexasCampusMap extends StackPane:
     edge = evaluated
     route = optimal
     student = None
-    facingRight = true
     invalid = false
     redraw()
 
@@ -62,10 +69,8 @@ final class TexasCampusMap extends StackPane:
     invalid = true
     redraw()
 
-  def walk(from: Int, to: Int, progress: Double): Unit =
-    val dx = positions(to)._1 - positions(from)._1
-    if dx != 0 then facingRight = dx > 0
-    student = Some((from, to, progress))
+  def walk(from: Int, to: Int, progress: Double, tick: Int): Unit =
+    student = Some(Student(from, to, progress, tick))
     drawStudent()
 
   private def sprite(name: String): Image =
@@ -84,57 +89,70 @@ final class TexasCampusMap extends StackPane:
 
   private def drawSprite(layer: GraphicsContext, image: Image, x: Double, y: Double, height: Int): Unit =
     val width = height * image.getWidth / image.getHeight
-    layer.drawImage(image, math.round(x - width / 2).toDouble, math.round(y - height).toDouble, width, height)
+    val leftEdge = math.round(x - width / 2).toDouble
+    val top = math.round(y - height).toDouble
+    layer.drawImage(image, leftEdge, top, width, height)
+
+  private def scaled(size: Int): Int = math.round(size * renderScale).toInt
 
   private def drawStudent(): Unit =
+    if overlay.getWidth <= 0 || overlay.getHeight <= 0 then return
     marker.clearRect(0, 0, overlay.getWidth, overlay.getHeight)
-    student.foreach: (from, to, progress) =>
+    student.foreach: pose =>
+      val Student(from, to, progress, tick) = pose
       val (x1, y1) = positions(from)
       val (x2, y2) = positions(to)
       val x = x1 + (x2 - x1) * progress
       val y = y1 + (y2 - y1) * progress
-      drawSprite(marker, if facingRight then right else left, x, y, 33)
+      val (image, footX) = marioFrames((tick / 3) % marioFrames.size)
+      val height = scaled(33).toDouble
+      val scale = height / image.getHeight
+      marker.drawImage(image, math.round(x).toDouble - footX * scale,
+        math.round(y).toDouble - height, image.getWidth * scale, height)
 
-  private def locate(value: Campus, width: Int): Vector[(Int, Int)] =
+  private def locate(value: Campus, width: Int, height: Int): Vector[(Int, Int)] =
     val points = value.points
     val minX = points.map(_.x).min
     val maxX = points.map(_.x).max
     val minY = points.map(_.y).min
     val maxY = points.map(_.y).max
-    val plotWidth = (width - 100).max(1)
-    val plotHeight = MapHeight - 90
+    val plotWidth = (width - scaled(100).max(72)).max(1)
+    val topPadding = scaled(58)
+    val bottomPadding = scaled(25).max(scaled(10).max(10) + scaled(10))
+    val plotHeight = (height - topPadding - bottomPadding).max(1)
     val span = ((maxX - minX) * plotHeight).max((maxY - minY) * plotWidth).max(BigInt(1))
     def offset(twiceDelta: BigInt): Int =
       ((twiceDelta * plotWidth * plotHeight) / (2 * span)).toInt
     points.map: point =>
       (width / 2 + offset(2 * point.x - minX - maxX),
-        MapHeight / 2 + 14 - offset(2 * point.y - minY - maxY))
+        topPadding + plotHeight / 2 - offset(2 * point.y - minY - maxY))
 
-  private def drawRoad(width: Int): Unit =
+  private def drawRoad(width: Int, height: Int): Unit =
     if route.size < 2 then return
-    val columns = (width + RoadPixel - 1) / RoadPixel
-    val rows = MapHeight / RoadPixel
+    val pixel = scaled(2).max(1)
+    val columns = (width + pixel - 1) / pixel
+    val rows = (height + pixel - 1) / pixel
     val pixels = new Array[Byte](columns * rows)
 
     // Stamp the same cross-section along each straight segment. The union keeps bends joined.
     for (from, to) <- route.iterator.zip(route.iterator.drop(1)) do
       val (x1, y1) = positions(from)
       val (x2, y2) = positions(to)
-      val steps = math.ceil(math.hypot(x2 - x1, y2 - y1)).toInt.max(1)
+      val steps = math.ceil(2 * math.hypot(x2 - x1, y2 - y1) / pixel).toInt.max(1)
       for step <- 0 to steps do
         val t = step.toDouble / steps
         val x = x1 + (x2 - x1) * t
         val y = y1 + (y2 - y1) * t
-        val column = (x / RoadPixel).toInt
-        val row = (y / RoadPixel).toInt
+        val column = (x / pixel).toInt
+        val row = (y / pixel).toInt
         for sy <- (row - 5).max(0) to (row + 5).min(rows - 1);
             sx <- (column - 5).max(0) to (column + 5).min(columns - 1) do
-          val dx = (sx + 0.5) * RoadPixel - x
-          val dy = (sy + 0.5) * RoadPixel - y
+          val dx = (sx + 0.5) - x / pixel
+          val dy = (sy + 0.5) - y / pixel
           val distance = dx * dx + dy * dy
           val index = sy * columns + sx
-          if distance <= 49 then pixels(index) = 2
-          else if distance <= 81 && pixels(index) == 0 then pixels(index) = 1
+          if distance <= 12.25 then pixels(index) = 2
+          else if distance <= 20.25 && pixels(index) == 0 then pixels(index) = 1
 
     for row <- 0 until rows do
       var start = 0
@@ -144,71 +162,76 @@ final class TexasCampusMap extends StackPane:
         while end < columns && pixels(row * columns + end) == tone do end += 1
         if tone != 0 then
           pen.setFill(if tone == 2 then roadCream else roadRim)
-          pen.fillRect(start * RoadPixel, row * RoadPixel, (end - start) * RoadPixel, RoadPixel)
+          pen.fillRect(start * pixel, row * pixel, (end - start) * pixel, pixel)
         start = end
 
-  private def drawDecoration(width: Int): Unit =
-    val spots = Seq((20, 38), (width - 23, 40), (25, MapHeight - 16), (width - 26, MapHeight - 17))
-    for (x, y) <- spots if positions.forall((px, py) => math.hypot(px - x, py - y) > 34) do
-      drawSprite(pen, rock, x, y, 17)
+  private def drawDecoration(width: Int, height: Int): Unit =
+    val spots = Seq((scaled(20), scaled(38)), (width - scaled(23), scaled(40)),
+      (scaled(25), height - scaled(16)), (width - scaled(26), height - scaled(17)))
+    for (x, y) <- spots if positions.forall((px, py) => math.hypot(px - x, py - y) > scaled(34)) do
+      drawSprite(pen, rock, x, y, scaled(17))
 
   private def drawNodes(shadeCount: Int): Unit =
     val highlighted = route.toSet ++ edge.iterator.flatMap(e => Iterator(e._1, e._2)) + current
+    val fontSize = scaled(10).max(10)
+    val labelGap = scaled(4)
+    pen.setFont(Font.font("Monospaced", FontWeight.BOLD, fontSize))
+    pen.setTextAlign(TextAlignment.CENTER)
     // Draw farther points first to keep the base of a nearer sprite visible.
     for index <- positions.indices.sortBy(i => positions(i)._2) do
       val (x, y) = positions(index)
       val isShade = index < shadeCount
       if index == current then
         pen.setFill(ink)
-        pen.fillRect(x - 15, y - 2, 30, 5)
+        pen.fillRect(x - scaled(15), y - scaled(2), scaled(30), scaled(5))
       if isShade && shadeCount > 60 && !highlighted(index) then
-        drawSprite(pen, tree, x, y, 12)
-        pen.setFont(labelFont)
+        drawSprite(pen, tree, x, y, scaled(12))
         pen.setFill(ink)
-        pen.setTextAlign(TextAlignment.CENTER)
-        pen.fillText(index.toString, x, y + 9)
+        pen.fillText(index.toString, x, y + fontSize)
       else
         val image = if isShade then tree else if index == shadeCount then house else classroom
         val height = if isShade then 35 else if index == shadeCount then 38 else 51
-        drawSprite(pen, image, x, y, height)
+        drawSprite(pen, image, x, y, scaled(height))
         val label = if isShade then index.toString else if index == shadeCount then "Dormitorio" else "Aula"
-        val labelWidth = label.length * 6 + 8
+        val labelWidth = math.ceil(label.length * fontSize * 0.61).toInt + scaled(8)
         pen.setFill(ink)
-        pen.fillRect(x - labelWidth / 2, y + 4, labelWidth, 14)
+        pen.fillRect(x - labelWidth / 2, y + labelGap, labelWidth, fontSize + scaled(4))
         pen.setFill(Color.web("#fff1b2"))
-        pen.setFont(labelFont)
-        pen.setTextAlign(TextAlignment.CENTER)
-        pen.fillText(label, x, y + 15)
+        pen.fillText(label, x, y + labelGap + fontSize + scaled(1))
 
   private def redraw(): Unit =
     val width = math.ceil(canvas.getWidth).toInt
+    val height = math.ceil(canvas.getHeight).toInt
+    if width == 0 || height == 0 then return
+    renderScale = (width / 520.0).min(height / 218.0).max(0.42).min(4)
+    val border = scaled(2).max(1)
     pen.setFill(ink)
-    pen.fillRect(0, 0, width, MapHeight)
+    pen.fillRect(0, 0, width, height)
     pen.setFill(Color.web("#e8bc55"))
-    pen.fillRect(2, 2, width - 4, MapHeight - 4)
+    pen.fillRect(border, border, width - 2 * border, height - 2 * border)
     pen.setFill(sand)
-    pen.fillRect(4, 4, width - 8, MapHeight - 8)
+    pen.fillRect(2 * border, 2 * border, width - 4 * border, height - 4 * border)
 
     campus.foreach: value =>
-      positions = locate(value, width)
-      drawDecoration(width)
-      drawRoad(width)
+      positions = locate(value, width, height)
+      drawDecoration(width, height)
+      drawRoad(width, height)
       edge.foreach: (from, to, improved) =>
         val (x1, y1) = positions(from)
         val (x2, y2) = positions(to)
         pen.setStroke(Color.web(if improved then "#774320" else "#755b46"))
-        pen.setLineWidth(2)
-        pen.setLineDashes(4, 6)
+        pen.setLineWidth(scaled(2).max(1))
+        pen.setLineDashes(scaled(4), scaled(6))
         pen.strokeLine(x1, y1, x2, y2)
         pen.setLineDashes()
       drawNodes(value.shade.size)
 
     if invalid then
       val x = width / 2
-      val y = MapHeight / 2
+      val y = height / 2
       pen.setFill(ink)
-      pen.fillRect(x - 27, y - 24, 54, 48)
+      pen.fillRect(x - scaled(27), y - scaled(24), scaled(54), scaled(48))
       pen.setFill(roadCream)
-      pen.fillRect(x - 24, y - 21, 48, 42)
-      drawSprite(pen, impossible, x, y + 17, 35)
+      pen.fillRect(x - scaled(24), y - scaled(21), scaled(48), scaled(42))
+      drawSprite(pen, impossible, x, y + scaled(17), scaled(35))
     drawStudent()

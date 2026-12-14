@@ -2,7 +2,7 @@ import javafx.animation.PauseTransition
 import javafx.concurrent.Task
 import javafx.geometry.Insets
 import javafx.scene.control.{Button, Label, TextArea, Tooltip}
-import javafx.scene.layout.{HBox, Priority, VBox as FxVBox}
+import javafx.scene.layout.{FlowPane, HBox, Priority, Region, VBox as FxVBox}
 import javafx.util.Duration
 import scala.util.{Failure, Success, Try}
 import scalafx.scene.layout.VBox
@@ -12,6 +12,8 @@ import TexasSummers.{Campus, Event, Result, Trace}
 object TexasView:
   private val EventLimit = 240
   private val FramesPerLeg = 10
+  private val WalkTickMillis = 35
+  private val ShadeWaitTicks = 9
   private val Sample = "3\n1 1\n2 -2\n5 -1\n0 0\n9 0"
   private val CampusLegend =
     "Casa: dormitorio · Edificio: aula · Árboles numerados: sombra\nLínea discontinua: evaluación · Sendero amarillo: ruta óptima"
@@ -56,25 +58,38 @@ object TexasView:
 
     private val player = new Player[Step](scheduler, showStep)
     private val viewSwitch = button("Ver grafo de Dijkstra")(switchView())
-    private val playback = new HBox(6, button("Reproducir")(player.play()),
+    private val playbackButtons = Seq(button("Reproducir")(player.play()),
       button("Pausar")(player.pause()), button("Siguiente")(player.next()),
       button("Reiniciar")(restartPlayback()))
+    private val controls = new FlowPane(6, 5)
+    controls.getChildren.addAll((playbackButtons :+ viewSwitch)*)
+    controls.setMinHeight(Region.USE_PREF_SIZE)
 
     setPadding(new Insets(9, 12, 9, 12))
     getStyleClass.add("texas-campus")
     getStylesheets.add(getClass.getResource("/texas-summers/campus.css").toExternalForm)
     input.setPrefColumnCount(15)
     input.setPrefRowCount(7)
+    input.setMinHeight(44)
     input.setTooltip(new Tooltip("Cantidad de sombras, pares x y de las sombras, dormitorio y aula."))
     val hint = new Label("Cantidad · sombras\nDormitorio · aula")
     val editor = new FxVBox(5, new Label("Coordenadas (x y)"), input, hint, button("Ejecutar")(runInput()))
+    editor.setMinWidth(125)
+    editor.setPrefWidth(195)
+    editor.setMaxHeight(Region.USE_PREF_SIZE)
     legend.setText(CampusLegend)
+    legend.setWrapText(true)
+    legend.setMinHeight(Region.USE_PREF_SIZE)
     HBox.setHgrow(mapPanel, Priority.ALWAYS)
+    FxVBox.setVgrow(map, Priority.ALWAYS)
+    FxVBox.setVgrow(graph, Priority.ALWAYS)
+    val content = new HBox(12, editor, mapPanel)
+    FxVBox.setVgrow(content, Priority.ALWAYS)
     status.setWrapText(true)
     costs.setWrapText(true)
     summary.setWrapText(true)
     summary.getStyleClass.add("texas-summary")
-    getChildren.addAll(new HBox(12, editor, mapPanel), new HBox(12, playback, viewSwitch), status, costs, summary)
+    getChildren.addAll(content, controls, status, costs, summary)
     runInput()
 
     private def button(title: String)(action: => Unit): Button =
@@ -87,7 +102,7 @@ object TexasView:
       searchSteps = Vector.empty
       walkSteps = Vector.empty
       graphSteps = Vector.empty
-      playback.setDisable(true)
+      playbackButtons.foreach(_.setDisable(true))
       pending.foreach(_.cancel())
       pending = None
       map.show()
@@ -117,8 +132,10 @@ object TexasView:
               val result = trace.result
               val route = Vector(value.shade.size) ++ result.shadeIndices :+ (value.shade.size + 1)
               walkSteps = route.iterator.zip(route.iterator.drop(1)).flatMap { (from, to) =>
-                (1 to FramesPerLeg).iterator.map[Step.Walk]: frame =>
-                  Step.Walk(from, to, frame, frame == FramesPerLeg && to < value.shade.size)
+                val stopsAtShade = to < value.shade.size
+                val ticks = FramesPerLeg + (if stopsAtShade then ShadeWaitTicks else 0)
+                (1 to ticks).iterator.map[Step.Walk]: tick =>
+                  Step.Walk(from, to, tick.min(FramesPerLeg), stopsAtShade && tick >= FramesPerLeg)
               }.toVector
               val reverse = route.reverseIterator
               graphSteps = reverse.zip(route.reverseIterator.drop(1))
@@ -127,7 +144,7 @@ object TexasView:
                 Step.Optimal(result, route)
               if trace.partial then
                 summary.setText(s"Reproducción parcial · ${trace.events.size} eventos · ruta completa")
-              playback.setDisable(false)
+              playbackButtons.foreach(_.setDisable(false))
               restartPlayback()
           job.setOnFailed: _ =>
             if pending.contains(job) then
@@ -198,7 +215,7 @@ object TexasView:
           searchPosition += 1
           delayMillis = 500
           map.show(optimal = route)
-          map.walk(route.head, route.head, 0)
+          map.walk(route.head, route.head, 0, tick = 0)
           graph.reconstruct(route, result.cost)
           val stops = if result.shadeIndices.isEmpty then "-" else if result.shadeIndices.size <= 12 then
             result.shadeIndices.mkString(" → ")
@@ -210,7 +227,7 @@ object TexasView:
           costs.setText(s"Sombras · $stops   |   Costo total · ${result.cost}")
         case walk @ Step.Walk(from, to, frame, _) =>
           walkPosition += 1
-          map.walk(from, to, frame.toDouble / FramesPerLeg)
+          map.walk(from, to, frame.toDouble / FramesPerLeg, tick = walkPosition)
           describeWalk(walk)
         case step =>
           graphPosition += 1
@@ -218,7 +235,7 @@ object TexasView:
           describeGraph(step)
 
     private def describeWalk(walk: Step.Walk): Unit =
-      delayMillis = if walk.shadeStop then 360 else 35
+      delayMillis = WalkTickMillis
       if walk.shadeStop then status.setText(s"Pausa a la sombra · ${name(walk.to)}")
       else if walk.frame == FramesPerLeg && walk.to == campus.shade.size + 1 then
         status.setText(if walkSteps.size == FramesPerLeg then s"$DirectRoute · Llegada al aula" else "Llegada al aula")
