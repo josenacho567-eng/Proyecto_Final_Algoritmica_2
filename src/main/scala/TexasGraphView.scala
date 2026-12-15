@@ -3,7 +3,8 @@ import javafx.scene.layout.StackPane
 import javafx.scene.paint.Color
 import javafx.scene.text.{Font, TextAlignment}
 
-import TexasSummers.{Campus, Event}
+import TexasSummers.Campus
+import TexasTrace.Event
 
 final class TexasGraphView extends StackPane:
   private val canvas = new Canvas

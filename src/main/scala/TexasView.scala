@@ -3,30 +3,21 @@ import javafx.css.PseudoClass
 import javafx.geometry.Insets
 import javafx.scene.control.{Button, Label, ScrollPane, TextArea, Tooltip}
 import javafx.scene.layout.{FlowPane, HBox, Priority, Region, VBox as FxVBox}
-import scala.util.{Failure, Success, Try}
 import scalafx.scene.layout.VBox
 
-import TexasSummers.{Campus, Event, Result, Trace}
+import TexasSummers.{Campus, Result}
+import TexasTrace.{Event, Trace}
+import TexasPlayback.{FramesPerLeg, Step}
 
 object TexasView:
   private val EventLimit = 240
-  private val FramesPerLeg = 10
   private val WalkTickMillis = 35
-  private val ShadeWaitTicks = 9
   private val Sample = "3\n1 1\n2 -2\n5 -1\n0 0\n9 0"
   private val CampusLegend =
     "Casa: dormitorio · Edificio: aula · Árbol: sombra\nDiscontinua: evaluación · Amarillo: ruta"
   private val GraphLegend =
     "Naranja: evaluación · Azul: predecesor\nVerde: ruta · Relleno: fijado · Debajo: costo"
   private val DirectRoute = "Ruta directa, sin paradas a la sombra"
-
-  private enum Step:
-    case Ready
-    case Search(event: Event)
-    case Optimal(result: Result, route: Vector[Int])
-    case Walk(from: Int, to: Int, frame: Int, shadeStop: Boolean)
-    case Backtrack(from: Int, to: Int)
-    case ForwardRoute
 
   def create(): VBox =
     val scroll = new ScrollPane(new CampusPane)
@@ -54,7 +45,7 @@ object TexasView:
     private val partialNotice = new Label
     private val routeStops = new Label
     private val routeCost = new Label
-    private var campus = TexasSummers.parse(Sample.linesIterator)
+    private var campus = TexasInput.parse(Sample.linesIterator)
     private var pending: Option[Task[Trace]] = None
     private var delayMillis = 340
     private var graphVisible = false
@@ -180,36 +171,24 @@ object TexasView:
       validation.setText("")
       partialNotice.setText("")
       clearResult()
-      Try(TexasSummers.parse(input.getText.linesIterator)) match
-        case Failure(error: IllegalArgumentException) if !error.isInstanceOf[NumberFormatException] =>
-          showValidation(error.getMessage.stripPrefix("requirement failed: "))
-        case Failure(_) =>
-          showValidation("Ingresa la cantidad de sombras y un par de enteros por punto.")
-        case Success(value) =>
+      TexasInput.validateField(input.getText) match
+        case Left(message) => showValidation(message)
+        case Right(value) =>
           campus = value
           map.load(value)
           graph.reset(value)
           status.setText("Calculando la ruta…")
           val job = new Task[Trace]:
-            override def call(): Trace = TexasSummers.trace(value, EventLimit)
+            override def call(): Trace = TexasTrace.trace(value, EventLimit)
           pending = Some(job)
           job.setOnSucceeded: _ =>
             if pending.contains(job) then
               pending = None
               val trace = job.getValue
-              val result = trace.result
-              val route = Vector(value.shade.size) ++ result.shadeIndices :+ (value.shade.size + 1)
-              walkSteps = route.iterator.zip(route.iterator.drop(1)).flatMap { (from, to) =>
-                val stopsAtShade = to < value.shade.size
-                val ticks = FramesPerLeg + (if stopsAtShade then ShadeWaitTicks else 0)
-                (1 to ticks).iterator.map[Step.Walk]: tick =>
-                  Step.Walk(from, to, tick.min(FramesPerLeg), stopsAtShade && tick >= FramesPerLeg)
-              }.toVector
-              val reverse = route.reverseIterator
-              graphSteps = reverse.zip(route.reverseIterator.drop(1))
-                .map { case (from, to) => Step.Backtrack(from, to) }.toVector :+ Step.ForwardRoute
-              searchSteps = Vector(Step.Ready) ++ trace.events.map(Step.Search.apply) :+
-                Step.Optimal(result, route)
+              val plan = TexasPlayback.plan(value, trace)
+              walkSteps = plan.walk
+              graphSteps = plan.graph
+              searchSteps = plan.search
               if trace.partial then
                 partialNotice.setText(s"Reproducción parcial · ${trace.events.size} eventos · ruta completa")
               controls.setActionsDisabled(false)
