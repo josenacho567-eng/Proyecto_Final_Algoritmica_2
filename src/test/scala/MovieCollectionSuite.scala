@@ -21,6 +21,16 @@ class MovieCollectionSuite extends munit.FunSuite:
     assertEquals(MovieCollectionSolver.solve(4, Seq(1)), Vector(0))
     assertEquals(MovieCollectionSolver.solve(4, Seq(1, 1, 4, 4)), Vector(0, 0, 3, 0))
 
+  test("una película que ya está arriba no ocupa una posición nueva"):
+    val result = MovieTrace.solveWithTrace(4, Seq(1, 1, 4, 4))
+    val state = new MovieReplayState
+    result.events.foreach(state.applyEvent)
+    assertEquals(result.counts, Vector(0, 0, 3, 0))
+    assertEquals(state.moviePos(4), 4)
+    assertEquals(state.nextTop, 3)
+    assertEquals(result.events.count(_.isInstanceOf[MovieTraceEvent.RemoveFromOldPos]), 1)
+    assertEquals(result.events.count(_.isInstanceOf[MovieTraceEvent.PlaceAtNewTop]), 1)
+
   test("una sola película y sin solicitudes"):
     assertEquals(MovieCollectionSolver.solve(1, Seq(1, 1, 1)), Vector(0, 0, 0))
     assertEquals(MovieCollectionSolver.solve(5, Seq.empty), Vector.empty)
@@ -51,7 +61,7 @@ class MovieCollectionSuite extends munit.FunSuite:
       MovieCollectionSolver.solve(3, Seq(4))
 
   test("traza incremental registra índices visitados, conteo antes de mover y actualizaciones BIT"):
-    val res = MovieCollectionSolver.solveWithTrace(3, Seq(3, 1, 1))
+    val res = MovieTrace.solveWithTrace(3, Seq(3, 1, 1))
     assertEquals(res.counts, Vector(2, 1, 0))
     assertEquals(res.isPartialTrace, false)
     assertEquals(res.tracedRequests, 3)
@@ -59,8 +69,8 @@ class MovieCollectionSuite extends munit.FunSuite:
     val state = new MovieReplayState
     res.events.foreach(state.applyEvent)
     assertEquals(state.emittedCounts, Vector(2, 1, 0))
-    // After requests 3, 1, 1: movie 1 is at slot 1, movie 3 at slot 3, movie 2 at slot 5
-    assertEquals(state.moviePos(1), 1)
+    // The last request already finds movie 1 on top, so it remains in slot 2.
+    assertEquals(state.moviePos(1), 2)
     assertEquals(state.moviePos(3), 3)
     assertEquals(state.moviePos(2), 5)
 
@@ -83,10 +93,10 @@ class MovieCollectionSuite extends munit.FunSuite:
     val m = 100_000
     val r = 100_000
     val requests = (1 to r).reverse
-    val res = MovieCollectionSolver.solveWithTrace(m, requests)
+    val res = MovieTrace.solveWithTrace(m, requests)
     assertEquals(res.isPartialTrace, true)
-    assert(res.tracedRequests == MovieCollectionSolver.DefaultMaxTracedRequests)
-    assert(res.events.size <= MovieCollectionSolver.DefaultMaxEvents + 25)
+    assert(res.tracedRequests == MovieTrace.DefaultMaxTracedRequests)
+    assert(res.events.size <= MovieTrace.DefaultMaxEvents + 25)
     assertEquals(res.counts.size, r)
     assertEquals(res.counts.head, m - 1)
     assertEquals(res.counts.last, m - 1)
@@ -104,14 +114,14 @@ class MovieCollectionSuite extends munit.FunSuite:
     val state = new MovieReplayState
     val player = new Player[MovieTraceEvent](clock, state.applyEvent)
 
-    val first = MovieCollectionSolver.solveWithTrace(3, Seq(3, 1, 1))
+    val first = MovieTrace.solveWithTrace(3, Seq(3, 1, 1))
     player.load(first.events)
     player.play()
     clock.fireLast() // advance one step mid-playback
     val staleCallback = clock.callbacks.last
 
     // Load new input mid-playback
-    val second = MovieCollectionSolver.solveWithTrace(5, Seq(4, 4, 5))
+    val second = MovieTrace.solveWithTrace(5, Seq(4, 4, 5))
     player.load(second.events)
     player.restart()
     staleCallback() // must be ignored
@@ -128,27 +138,27 @@ class MovieCollectionSuite extends munit.FunSuite:
     assertEquals(state.emittedCounts, Vector(3, 0, 4))
 
   test("parseo de entradas y recurso CSS en classpath"):
-    assertEquals(MovieCollectionSolver.parseMovieCount(" 5 "), Right(5))
-    assert(MovieCollectionSolver.parseMovieCount("0").isLeft)
-    assertEquals(MovieCollectionSolver.parseRequests("3, 1  1\n2", 3), Right(Vector(3, 1, 1, 2)))
-    assert(MovieCollectionSolver.parseRequests("4", 3).isLeft)
+    assertEquals(MovieInput.parseMovieCount(" 5 "), Right(5))
+    assert(MovieInput.parseMovieCount("0").isLeft)
+    assertEquals(MovieInput.parseRequests("3, 1  1\n2", 3), Right(Vector(3, 1, 1, 2)))
+    assert(MovieInput.parseRequests("4", 3).isLeft)
     assert(getClass.getResource("/movie-collection/theme.css") != null)
 
   test("parseo de cantidad de películas y secuencia de solicitudes"):
-    assertEquals(MovieCollectionSolver.parseMovieCount(" 5 "), Right(5))
-    assert(MovieCollectionSolver.parseMovieCount("").isLeft)
-    assert(MovieCollectionSolver.parseMovieCount("0").isLeft)
-    assert(MovieCollectionSolver.parseMovieCount("abc").isLeft)
+    assertEquals(MovieInput.parseMovieCount(" 5 "), Right(5))
+    assert(MovieInput.parseMovieCount("").isLeft)
+    assert(MovieInput.parseMovieCount("0").isLeft)
+    assert(MovieInput.parseMovieCount("abc").isLeft)
 
-    assertEquals(MovieCollectionSolver.parseRequests("3, 1;\n 2 3", 3), Right(Vector(3, 1, 2, 3)))
-    assertEquals(MovieCollectionSolver.parseRequests("   ", 3), Right(Vector.empty))
-    assert(MovieCollectionSolver.parseRequests("1 4", 3).isLeft)
-    assert(MovieCollectionSolver.parseRequests("1 x", 3).isLeft)
+    assertEquals(MovieInput.parseRequests("3, 1;\n 2 3", 3), Right(Vector(3, 1, 2, 3)))
+    assertEquals(MovieInput.parseRequests("   ", 3), Right(Vector.empty))
+    assert(MovieInput.parseRequests("1 4", 3).isLeft)
+    assert(MovieInput.parseRequests("1 x", 3).isLeft)
 
   test("traza incremental reconstruye pila, Fenwick Tree y conteos sin copiar la pila"):
     val m = 4
     val reqs = Seq(3, 1, 4, 3)
-    val result = MovieCollectionSolver.solveWithTrace(m, reqs)
+    val result = MovieTrace.solveWithTrace(m, reqs)
     assert(!result.isPartialTrace)
     assertEquals(result.tracedRequests, reqs.size)
     assertEquals(result.counts, naiveSolve(m, reqs))
@@ -167,8 +177,12 @@ class MovieCollectionSuite extends munit.FunSuite:
 
     val expectedBit = FenwickTree(state.totalSlots)
     for slot <- 1 to state.totalSlots if state.slotMovie(slot) > 0 do
-      expectedBit.add(slot, 1)
-    assertEquals(state.bitTree.toVector, expectedBit.toArray.toVector)
+      expectedBit.actualizar(slot, 1)
+    val expectedNodes = Vector.tabulate(state.totalSlots + 1) { index =>
+      if index == 0 then 0
+      else expectedBit.consulta(index) - expectedBit.consulta(index - (index & -index))
+    }
+    assertEquals(state.bitTree.toVector, expectedNodes)
 
     val visitEvents = result.events.collect { case e: MovieTraceEvent.QueryVisit => e }
     assert(visitEvents.nonEmpty)
@@ -182,12 +196,12 @@ class MovieCollectionSuite extends munit.FunSuite:
   test("limita el registro en casos grandes, marca reproducción parcial y entrega todos los conteos"):
     val m = 100_000
     val reqs = (1 to m).reverse
-    val result = MovieCollectionSolver.solveWithTrace(m, reqs)
+    val result = MovieTrace.solveWithTrace(m, reqs)
 
     assert(result.isPartialTrace)
     assert(result.tracedRequests < reqs.size)
-    assert(result.tracedRequests <= MovieCollectionSolver.DefaultMaxTracedRequests)
-    assert(result.events.size <= MovieCollectionSolver.DefaultMaxEvents + 25)
+    assert(result.tracedRequests <= MovieTrace.DefaultMaxTracedRequests)
+    assert(result.events.size <= MovieTrace.DefaultMaxEvents + 25)
     assertEquals(result.counts.size, reqs.size)
     assertEquals(result.counts, MovieCollectionSolver.solve(m, reqs))
 
@@ -208,7 +222,7 @@ class MovieCollectionSuite extends munit.FunSuite:
     val state = new MovieReplayState
     val player = new Player[MovieTraceEvent](clock, state.applyEvent)
 
-    val first = MovieCollectionSolver.solveWithTrace(3, Seq(3, 1, 1))
+    val first = MovieTrace.solveWithTrace(3, Seq(3, 1, 1))
     player.load(first.events)
     player.restart()
     assertEquals(state.movieCount, 3)
@@ -219,7 +233,7 @@ class MovieCollectionSuite extends munit.FunSuite:
     clock.fireLast()
     val staleCallback = clock.callbacks.last
 
-    val second = MovieCollectionSolver.solveWithTrace(5, Seq(4, 4, 5))
+    val second = MovieTrace.solveWithTrace(5, Seq(4, 4, 5))
     player.load(second.events)
     player.restart()
     staleCallback()

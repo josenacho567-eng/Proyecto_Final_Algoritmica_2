@@ -294,8 +294,8 @@ object MovieView:
     def loadFromInputs(): Unit =
       stopActiveAnimation()
       val parsed = for
-        m <- MovieCollectionSolver.parseMovieCount(moviesField.text.value)
-        reqs <- MovieCollectionSolver.parseRequests(requestsField.text.value, m)
+        m <- MovieInput.parseMovieCount(moviesField.text.value)
+        reqs <- MovieInput.parseRequests(requestsField.text.value, m)
       yield (m, reqs)
 
       parsed match
@@ -307,7 +307,7 @@ object MovieView:
           errorLabel.visible = false
           errorLabel.managed = false
           fenwickView.reset()
-          val result = MovieCollectionSolver.solveWithTrace(m, reqs)
+          val result = MovieTrace.solveWithTrace(m, reqs)
           allCountsArea.text =
             if result.counts.isEmpty then "(sin solicitudes)"
             else result.counts.mkString(" ")
