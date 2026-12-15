@@ -11,17 +11,6 @@
     -fx-background-color: #f3f5fa;
 }
 
-.app-header {
-    -fx-background-color: #172139;
-    -fx-padding: 11 20;
-}
-
-.app-title {
-    -fx-text-fill: #f8fafc;
-    -fx-font-size: 21px;
-    -fx-font-weight: bold;
-}
-
 .app-navigation {
     -fx-tab-min-height: 35;
     -fx-open-tab-animation: none;
@@ -51,8 +40,21 @@
 }
 
 .app-navigation > .tab-header-area > .headers-region > .tab:selected {
-    -fx-background-color: #eeecfd;
+    -fx-background-color: #f0eefb;
     -fx-border-color: transparent transparent #5145cd transparent;
+}
+
+.app-navigation:focused > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: transparent;
+}
+
+.app-navigation:focus-visible > .tab-header-area > .headers-region > .tab:selected .focus-indicator,
+.app-navigation:focused:keyboard-navigation > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: #65738b;
+    -fx-border-width: 1;
+    -fx-border-insets: 3 5 4 5;
+    -fx-border-radius: 4;
+    -fx-border-style: dashed;
 }
 
 .app-navigation .tab-label {
