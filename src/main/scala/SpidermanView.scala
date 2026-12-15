@@ -1,29 +1,20 @@
-import javafx.animation.PauseTransition
 import javafx.geometry.Insets
 import javafx.geometry.Rectangle2D
 import javafx.scene.control.{Button, Label, ScrollPane, TextField}
 import javafx.scene.image.{Image, ImageView}
-import javafx.scene.layout.{HBox, Pane, Priority, Region}
+import javafx.scene.layout.{HBox, Pane, Priority, Region, StackPane}
 import javafx.scene.paint.Color
 import javafx.scene.effect.BlendMode
 import javafx.scene.shape.{Circle, Line}
 import javafx.scene.text.Text
-import javafx.util.Duration
 
 object SpidermanView:
   private case class Frame(x: Double, height: Double, description: String, pose: Int)
-  private def scheduler(seconds: Double): Scheduler = new Scheduler:
-    def schedule(callback: () => Unit): () => Unit =
-      val timer = new PauseTransition(Duration.seconds(seconds))
-      timer.setOnFinished(_ => callback())
-      timer.play()
-      () => timer.stop()
-
   def create(): scalafx.scene.layout.VBox =
     val root = new scalafx.scene.layout.VBox()
     val box = root.delegate
     box.getStyleClass.add("app-pane")
-    box.setPadding(new Insets(14))
+    box.setPadding(new Insets(12))
     box.setSpacing(8)
     val input = new TextField("20 20 20 20")
     input.setPromptText("Distancias positivas separadas por espacios")
@@ -33,10 +24,12 @@ object SpidermanView:
     val treeButton = new Button("Ver DP")
     treeButton.setDisable(true)
     val inputLabel = new Label("Distancias:")
-    val top = new HBox(8, inputLabel, input, run, treeButton)
+    val top = new HBox(8, inputLabel, input, run)
     top.getStyleClass.add("app-card")
     top.setAlignment(javafx.geometry.Pos.CENTER_LEFT)
     val result = new Label("Introduce las distancias y pulsa Ejecutar.")
+    result.setWrapText(true)
+    result.getStyleClass.add("app-section-title")
     val impossibleImage = new ImageView(new Image(getClass.getResourceAsStream("/spiderman/imposible.png")))
     impossibleImage.setPreserveRatio(true)
     impossibleImage.setFitWidth(500)
@@ -44,27 +37,42 @@ object SpidermanView:
     impossibleImage.setVisible(false)
     impossibleImage.setManaged(false)
     def clearImpossible(): Unit =
-      result.setStyle("")
+      result.getStyleClass.remove("app-error")
       impossibleImage.setVisible(false)
       impossibleImage.setManaged(false)
     val status = new Label("En el suelo")
+    def centeredViewport(drawing: Pane, background: String): ScrollPane =
+      val layout = new StackPane(drawing)
+      layout.setStyle(s"-fx-background-color: $background;")
+      val viewport = new ScrollPane(layout)
+      viewport.getStyleClass.add("app-viewport")
+      viewport.setFitToWidth(true)
+      viewport.setFitToHeight(true)
+      viewport.setPannable(true)
+      viewport
+
+    def drawingSize(drawing: Pane, width: Double, height: Double): Unit =
+      drawing.setMinSize(width, height)
+      drawing.setPrefSize(width, height)
+      drawing.setMaxSize(width, height)
+
     val scene = new Pane()
-    scene.setPrefSize(700, 215)
-    scene.setStyle("-fx-background-color: #e5f4ff;")
-    val scroll = new ScrollPane(scene)
-    scroll.getStyleClass.add("app-viewport")
-    scroll.setFitToHeight(true)
+    val scroll = centeredViewport(scene, "#e5f4ff")
     scroll.setPrefViewportHeight(220)
     val treePane = new Pane()
-    treePane.setStyle("-fx-background-color: #f5f9ff;")
-    val treeScroll = new ScrollPane(treePane)
-    treeScroll.getStyleClass.add("app-viewport")
-    treeScroll.setPannable(true)
+    val treeScroll = centeredViewport(treePane, "#f5f9ff")
     treeScroll.setPrefViewportHeight(260)
+    scene.getStyleClass.add("spider-route")
+    treePane.getStyleClass.add("spider-dp")
     val treeStatus = new Label()
-    val treeTitle = new Label("Árbol de la DP: U a la izquierda, D a la derecha")
+    val treeTitle = new Label("Recorrido de Spider-Man")
+    treeTitle.getStyleClass.add("app-section-title")
+    treeTitle.setWrapText(true)
     val spacer = new Region()
     HBox.setHgrow(spacer, Priority.ALWAYS)
+    val viewHeader = new HBox(8, treeTitle, spacer, treeButton)
+    viewHeader.setAlignment(javafx.geometry.Pos.CENTER_LEFT)
+    viewHeader.getStyleClass.add("app-card")
     val poses = Vector("spiderman.jpg", "paso-izq.png", "paso-centro.png", "paso-der.png",
       "subiendo-izq.png", "subiendo-der.png", "subiendo-tope.png")
       .map(name => new Image(getClass.getResourceAsStream(s"/spiderman/$name")))
@@ -74,96 +82,136 @@ object SpidermanView:
     person.setFitHeight(40)
     person.setBlendMode(BlendMode.MULTIPLY)
     val groundY = 185.0
-    def resetScene(width: Double): Unit =
+    val sceneHeight = 205.0
+    var currentFrame = Frame(20, 0, "Inicio", SpidermanPose.Original)
+
+    def follow(viewport: ScrollPane, drawing: Pane, x: Double, y: Double): Unit =
+      val area = viewport.getViewportBounds
+      val extraWidth = drawing.getPrefWidth - area.getWidth
+      val extraHeight = drawing.getPrefHeight - area.getHeight
+      if extraWidth > 0 && area.getWidth > 0 then
+        viewport.setHvalue(((x - area.getWidth / 2) / extraWidth).max(0).min(1))
+      if extraHeight > 0 && area.getHeight > 0 then
+        viewport.setVvalue(((y - area.getHeight / 2) / extraHeight).max(0).min(1))
+
+    def resetScene(): Unit =
+      currentFrame = Frame(20, 0, "Inicio", SpidermanPose.Original)
       scene.getChildren.clear()
-      scene.setPrefWidth(width)
-      val ground = new Line(0, groundY, width, groundY)
+      drawingSize(scene, 180, sceneHeight)
+      val ground = new Line(0, groundY, 0, groundY)
+      ground.endXProperty.bind(scene.prefWidthProperty())
       ground.setStroke(Color.FORESTGREEN)
       ground.setStrokeWidth(7)
       scene.getChildren.addAll(ground, person)
       person.setLayoutX(20 - person.getFitWidth / 2)
       person.setLayoutY(groundY - 40)
       person.setImage(poses(SpidermanPose.Original))
-    resetScene(700)
+      scroll.setHvalue(0)
+      scroll.setVvalue(1)
+    resetScene()
     var scale = 1.0
-    val routePlayer = new Player[Frame](scheduler(0.075), frame =>
+    def followPerson(): Unit =
+      follow(scroll, scene, currentFrame.x, groundY - 20 - currentFrame.height * scale)
+    scroll.viewportBoundsProperty().addListener((_, _, _) => followPerson())
+    val speed = new PlaybackSpeed
+    val routePlayer = new Player[Frame](speed.scheduler(() => 75), frame =>
+      currentFrame = frame
       person.setImage(poses(frame.pose))
       person.setLayoutX(frame.x - person.getFitWidth / 2)
       person.setLayoutY(groundY - 40 - frame.height * scale)
-      val overflow = scene.getPrefWidth - scroll.getViewportBounds.getWidth
-      if overflow > 0 then scroll.setHvalue(((frame.x - 100) / overflow).max(0).min(1))
+      followPerson()
       status.setText(frame.description + s" · altura ${math.round(frame.height)} m")
     )
     var recorded = Vector.empty[SpidermanSolver.Event]
     var partial = false
     var tree = SpidermanTree.build(Seq.empty)
+    var treeReady = false
+    var treeFocus = 0
     var positions = Vector.empty[(Double, Double)]
     val circles = scala.collection.mutable.Map.empty[Int, Circle]
+    def followNode(): Unit =
+      positions.lift(treeFocus).foreach { (x, y) => follow(treeScroll, treePane, x, y) }
+    treeScroll.viewportBoundsProperty().addListener((_, _, _) => followNode())
     def drawNode(id: Int): Unit =
       val node = tree.nodes(id)
       val (x, y) = positions(id)
       val circle = new Circle(x, y, 25, Color.LIGHTBLUE)
       circle.setStroke(Color.STEELBLUE)
-      val label = new Text(x - 17, y + 4, s"${node.stage},${node.height}")
+      val label = new Text(s"${node.stage},${node.height}")
+      label.setX(x - label.getLayoutBounds.getWidth / 2)
+      label.setY(y + 4)
       treePane.getChildren.addAll(circle, label)
       circles(id) = circle
-    val eventPlayer = new Player[SpidermanTree.Step](scheduler(0.35), step =>
+    val eventPlayer = new Player[SpidermanTree.Step](speed.scheduler(() => 350), step =>
       step match
         case SpidermanTree.Step.Branch(parent, child, move) =>
           val (x1, y1) = positions(parent)
           val (x2, y2) = positions(child)
-          val edge = new Line(x1, y1 + 25, x2, y2 - 25)
+          val span = math.hypot(x2 - x1, y2 - y1)
+          val dx = (x2 - x1) * 25 / span
+          val dy = (y2 - y1) * 25 / span
+          val edge = new Line(x1 + dx, y1 + dy, x2 - dx, y2 - dy)
           edge.setStroke(Color.SLATEGRAY)
           val label = new Text((x1 + x2) / 2, (y1 + y2) / 2, move.toString)
           treePane.getChildren.addAll(edge, label)
           drawNode(child)
           val node = tree.nodes(child)
           treeStatus.setText(s"$move: etapa ${node.stage}, altura ${node.height} m")
-          val dx = treePane.getPrefWidth - treeScroll.getViewportBounds.getWidth
-          val dy = treePane.getPrefHeight - treeScroll.getViewportBounds.getHeight
-          if dx > 0 then treeScroll.setHvalue(((x2 - treeScroll.getViewportBounds.getWidth / 2) / dx).max(0).min(1))
-          if dy > 0 then treeScroll.setVvalue(((y2 - 80) / dy).max(0).min(1))
+          treeFocus = child
+          followNode()
         case SpidermanTree.Step.Improvement(node, peak) =>
           circles.get(node).foreach(_.setFill(Color.LIGHTGREEN))
+          treeFocus = node
+          followNode()
           val state = tree.nodes(node)
           treeStatus.setText(s"Mejora: etapa ${state.stage}, altura ${state.height}, pico restante $peak m")
     )
-    def button(label: String)(f: => Unit): Button =
-      val b = new Button(label)
-      b.setOnAction(_ => f)
-      b
-    val controls = new HBox(6,
-      button("Reproducir")(routePlayer.play()), button("Pausar") {
-        routePlayer.pause()
-        person.setImage(poses(SpidermanPose.Original))
-      },
-      button("Siguiente")(routePlayer.next()), button("Reiniciar")(routePlayer.restart()))
-    controls.getStyleClass.add("app-card")
     val warning = new Label()
-    val treeControls = new HBox(6,
-      button("Reproducir")(eventPlayer.play()), button("Pausar")(eventPlayer.pause()),
-      button("Siguiente")(eventPlayer.next()), button("Reiniciar") {
+    warning.getStyleClass.add("app-muted")
+    warning.setWrapText(true)
+    val resultPanel = new javafx.scene.layout.VBox(3)
+    resultPanel.getStyleClass.addAll("app-card", "app-result")
+    var showingTree = false
+    val controls = new PlayerControls(speed,
+      () => if showingTree then eventPlayer.play() else routePlayer.play(),
+      () => if showingTree then eventPlayer.pause() else routePlayer.pause(),
+      () => if showingTree then eventPlayer.next() else routePlayer.next(),
+      () => if showingTree then
         treePane.getChildren.clear()
         circles.clear()
+        treeFocus = 0
         drawNode(0)
+        followNode()
         eventPlayer.load(tree.steps)
         treeStatus.setText("Raíz: etapa 0, altura 0 m")
-      })
-    treeControls.getStyleClass.add("app-card")
-    var showingTree = false
+      else routePlayer.restart())
+    javafx.scene.layout.VBox.setVgrow(scroll, Priority.ALWAYS)
+    javafx.scene.layout.VBox.setVgrow(treeScroll, Priority.ALWAYS)
+    def showRoute(): Unit =
+      showingTree = false
+      treeButton.setText("Ver DP")
+      treeTitle.setText("Recorrido de Spider-Man")
+      resultPanel.getChildren.setAll(result, status)
+      box.getChildren.setAll(top, viewHeader, scroll, impossibleImage, controls, resultPanel)
     treeButton.setOnAction(_ =>
       if showingTree then
         eventPlayer.pause()
-        showingTree = false
-        treeButton.setText("Ver DP")
-        top.getChildren.setAll(inputLabel, input, run, treeButton)
-        box.getChildren.setAll(top, result, status, scroll, controls, impossibleImage)
+        showRoute()
       else if recorded.nonEmpty then
         routePlayer.pause()
         showingTree = true
         treeButton.setText("Volver")
-        top.getChildren.setAll(treeTitle, spacer, treeButton)
+        treeTitle.setText("Árbol de la DP · U a la izquierda, D a la derecha")
+        resultPanel.getChildren.setAll(result, treeStatus, warning)
+        box.getChildren.setAll(top, viewHeader, treeScroll, controls, resultPanel)
+        if !treeReady then
+          prepareTree()
+          eventPlayer.play()
+    )
+
+    def prepareTree(): Unit =
         tree = SpidermanTree.build(recorded)
+        val moves = tree.steps.collect { case SpidermanTree.Step.Branch(_, child, move) => child -> move }.toMap
         val xs = Array.fill(tree.nodes.size)(0.0)
         var leaf = 0
         def place(id: Int): Double =
@@ -174,7 +222,7 @@ object SpidermanView:
             value
           else if children.size == 1 then
             val childX = place(children.head)
-            val childStep = tree.steps.collectFirst { case SpidermanTree.Step.Branch(`id`, child, move) if child == children.head => move }.get
+            val childStep = moves(children.head)
             childX + (if childStep == 'U' then 35 else -35)
           else (place(children.head) + place(children.last)) / 2
           xs(id) = x
@@ -182,29 +230,30 @@ object SpidermanView:
         place(0)
         val offset = 60.0 - xs.min
         positions = tree.nodes.indices.map(i => (xs(i) + offset, 45.0 + tree.nodes(i).stage * 90.0)).toVector
-        treePane.setPrefSize((xs.max + offset + 60).max(700), (tree.nodes.map(_.stage).max * 90.0 + 100).max(260))
+        drawingSize(treePane, xs.max + offset + 60, tree.nodes.map(_.stage).max * 90.0 + 100)
         treePane.getChildren.clear()
         circles.clear()
+        treeFocus = 0
         drawNode(0)
         treeStatus.setText("Raíz: etapa 0, altura 0 m")
         warning.setText(if partial then "Reproducción parcial: se alcanzó el límite de eventos; el resultado es completo." else "Los nodos repetidos representan estados consultados en la memoria.")
-        box.getChildren.setAll(top, warning, treeStatus, treeScroll, treeControls)
         eventPlayer.load(tree.steps)
-        eventPlayer.play()
-    )
+        treeReady = true
+        followNode()
     input.textProperty().addListener((_, _, _) =>
       clearImpossible()
       routePlayer.load(Seq.empty)
       eventPlayer.load(Seq.empty)
       recorded = Vector.empty
       partial = false
-      resetScene(700)
+      treeReady = false
+      showRoute()
+      resetScene()
       result.setText("Entrada modificada. Pulsa Ejecutar.")
       status.setText("En el suelo")
       scroll.setVisible(true)
       scroll.setManaged(true)
-      controls.setVisible(true)
-      controls.setManaged(true)
+      controls.setActionsDisabled(true)
       treeButton.setDisable(true)
     )
     run.setOnAction(_ =>
@@ -213,11 +262,12 @@ object SpidermanView:
       eventPlayer.load(Seq.empty)
       recorded = Vector.empty
       partial = false
-      resetScene(700)
+      treeReady = false
+      showRoute()
+      resetScene()
       scroll.setVisible(true)
       scroll.setManaged(true)
-      controls.setVisible(true)
-      controls.setManaged(true)
+      controls.setActionsDisabled(true)
       treeButton.setDisable(true)
       try
         val tokens = input.getText.trim.split("\\s+").toVector
@@ -227,25 +277,22 @@ object SpidermanView:
         solution match
           case None =>
             recorded = Vector.empty
-            result.setText("IMPOSSIBLE: Spiderman no puede hacer la ruta.")
-            result.setStyle("-fx-text-fill: red; -fx-font-weight: bold;")
+            result.setText("IMPOSSIBLE: Spider-Man no puede hacer la ruta.")
+            result.getStyleClass.add("app-error")
             impossibleImage.setVisible(true)
             impossibleImage.setManaged(true)
             status.setText("")
             scroll.setVisible(false)
             scroll.setManaged(false)
-            controls.setVisible(false)
-            controls.setManaged(false)
             treeButton.setDisable(true)
           case Some(answer) =>
             SpidermanSolver.traceTopDown(distances, e =>
               if recorded.size < 2000 then recorded :+= e else partial = true
             )
             treeButton.setDisable(false)
+            controls.setActionsDisabled(false)
             result.setText(s"Ruta: ${answer.directions} · altura mínima del edificio: ${answer.buildingHeight} m")
             scale = 150.0 / answer.peak.max(1)
-            val width = (distances.size * 165 + 80).max(700).toDouble
-            resetScene(width)
             var x = 25.0
             var height = 0
             val personWidth = person.getFitWidth
@@ -298,11 +345,17 @@ object SpidermanView:
                 if gap > 0 && height > 0 then drawBuilding(x, gap, height)
                 x += gap
             frames :+= frames.last.copy(pose = SpidermanPose.Original)
+            drawingSize(scene, frames.iterator.map(_.x).max + personWidth / 2 + 20, sceneHeight)
             routePlayer.load(frames)
             routePlayer.play()
       catch
-        case _: NumberFormatException => result.setText("Entrada inválida: usa números enteros positivos.")
-        case e: IllegalArgumentException => result.setText("Entrada inválida: " + e.getMessage)
+        case _: NumberFormatException =>
+          result.getStyleClass.add("app-error")
+          result.setText("Entrada inválida: usa números enteros positivos.")
+        case e: IllegalArgumentException =>
+          result.getStyleClass.add("app-error")
+          result.setText("Entrada inválida: " + e.getMessage)
     )
-    box.getChildren.addAll(top, result, status, scroll, controls, impossibleImage)
+    showRoute()
+    controls.setActionsDisabled(true)
     root

@@ -12,7 +12,7 @@ enum ActorPose:
   case Idle, Reach, Lift, Place
 
 /** Vertical actor lane on the right side of the stack with 4-pose sprite animation and fallback drawing. */
-final class MovieActor:
+final class MovieActor(speed: PlaybackSpeed):
   import MovieActor.*
 
   val lanePane: Pane = new Pane:
@@ -99,7 +99,7 @@ final class MovieActor:
           ft.setToValue(1.0)
           ft.setOnFinished(_ => bubbleFade = None)
           bubbleFade = Some(ft)
-          ft.play()
+          speed.play(ft)
         else
           speechBubble.opacity = 1.0
       case _ =>
@@ -115,7 +115,7 @@ final class MovieActor:
             speechBubble.managed = false
           )
           bubbleFade = Some(ft)
-          ft.play()
+          speed.play(ft)
         else
           clearBubbleImmediate()
 
@@ -157,7 +157,7 @@ final class MovieActor:
       )
     )
     tl.setCycleCount(Animation.INDEFINITE)
-    tl.play()
+    speed.play(tl)
     idleBreathing = Some(tl)
 
   def setPose(pose: ActorPose): Unit =
@@ -282,7 +282,7 @@ final class MovieActor:
       val pt = new ParallelTransition(moveTt)
       pt.statusProperty().addListener((_, _, newStatus) =>
         if newStatus == Animation.Status.RUNNING then
-          walkCycle.play()
+          speed.play(walkCycle)
         else if newStatus == Animation.Status.STOPPED then
           walkCycle.stop()
           walkAnimation = None

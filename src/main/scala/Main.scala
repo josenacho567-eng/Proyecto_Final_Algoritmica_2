@@ -23,7 +23,7 @@ object Main extends JFXApp3:
         val problems = new TabPane:
           styleClass.add("app-navigation")
           tabs = Seq(
-            new Tab { text = "Spiderman’s Workout"; content = SpidermanView.create(); closable = false },
+            new Tab { text = "Spider-Man"; content = SpidermanView.create(); closable = false },
             new Tab { text = "Texas Summers"; content = TexasView.create(); closable = false },
             new Tab { text = "Movie Collection"; content = MovieView.create(); closable = false }
           )

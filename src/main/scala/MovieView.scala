@@ -12,6 +12,7 @@ object MovieView:
 
   def create(): VBox =
     val replayState = new MovieReplayState
+    val speed = new PlaybackSpeed
     var activeBoxAnimation: Option[Animation] = None
     var activeActorAnimation: Option[Animation] = None
     var activeBadgeAnimation: Option[Animation] = None
@@ -30,26 +31,27 @@ object MovieView:
       promptText = "Ej: 3 1 1"
     HBox.setHgrow(requestsField, Priority.Always)
 
-    val loadButton = new Button("Cargar y resolver"):
+    val loadButton = new Button("Ejecutar"):
       styleClass.add("app-primary")
     val errorLabel = new Label(""):
-      style = "-fx-text-fill: #dc2626; -fx-font-weight: bold;"
+      styleClass.add("app-error")
+      wrapText = true
       visible = false
       managed = false
 
     val statusLabel = new Label("Ingresa la cantidad de películas y las solicitudes."):
-      style = "-fx-font-weight: bold;"
+      styleClass.add("app-section-title")
       wrapText = true
 
     val countBadge = new Label("Encima: —"):
       styleClass.add("count-badge")
 
     val partialInfoLabel = new Label(""):
-      style = "-fx-text-fill: #475569; -fx-font-size: 11px;"
+      styleClass.add("app-muted")
       wrapText = true
 
     val movieStage = new MovieStage
-    val movieActor = new MovieActor
+    val movieActor = new MovieActor(speed)
     val fenwickView = new MovieFenwickView
 
     val fenwickToggle = new ToggleButton("Ver Fenwick Tree")
@@ -92,7 +94,7 @@ object MovieView:
 
     val vizBox = new VBox(
       8,
-      new Label("Pila de cajas DVD (índice menor = más arriba) y animador:"):
+      new Label("Índice menor = más arriba"):
         style = headerStyle
       ,
       stageBox
@@ -110,6 +112,7 @@ object MovieView:
     val sceneLayer = new StackPane:
       minHeight = 160
       alignment = Pos.Center
+      styleClass.add("movie-display")
     VBox.setVgrow(sceneLayer, Priority.Always)
 
     backgroundImageOpt match
@@ -132,7 +135,7 @@ object MovieView:
     val allCountsArea = new TextArea:
       editable = false
       wrapText = true
-      prefRowCount = 2
+      prefRowCount = 1
 
     def finalActorState(state: MovieReplayState): (Int, ActorPose) =
       state.highlightedNewPos match
@@ -182,7 +185,7 @@ object MovieView:
               new KeyValue(scrollPane.delegate.vvalueProperty(), targetV)
             )
           )
-          tl.play()
+          speed.play(tl)
           activeScrollTimeline = Some(tl)
       }
 
@@ -206,7 +209,7 @@ object MovieView:
       activeBoxAnimation = movieStage.animate(event, replayState)
       activeBoxAnimation.foreach { anim =>
         anim.setOnFinished(_ => activeBoxAnimation = None)
-        anim.play()
+        speed.play(anim)
       }
 
       event match
@@ -227,7 +230,7 @@ object MovieView:
             movieActor.setPose(ActorPose.Reach)
           )
           activeActorAnimation = Some(walkAnim)
-          walkAnim.play()
+          speed.play(walkAnim)
 
         case MovieTraceEvent.QueryVisit(_, _, _, _, runningSum) =>
           val slot = replayState.highlightedOldPos.getOrElse(math.max(1, replayState.nextTop))
@@ -246,7 +249,7 @@ object MovieView:
           badgePulse.setToY(1.0)
           badgePulse.setOnFinished(_ => activeBadgeAnimation = None)
           activeBadgeAnimation = Some(badgePulse)
-          badgePulse.play()
+          speed.play(badgePulse)
 
         case MovieTraceEvent.RemoveFromOldPos(_, movie, oldPos, _) =>
           movieActor.snapToSlot(oldPos, movieStage.slotDisplayY, ActorPose.Lift)
@@ -271,34 +274,21 @@ object MovieView:
               movieActor.setBubble(None)
             )
             activeActorAnimation = Some(placePause)
-            placePause.play()
+            speed.play(placePause)
           )
           activeActorAnimation = Some(walkAnim)
-          walkAnim.play()
+          speed.play(walkAnim)
 
       fenwickView.update(event, replayState)
       smoothScrollToActiveSlot()
 
-    val scheduler = new Scheduler:
-      def schedule(callback: () => Unit): () => Unit =
-        val delayMs = lastEventDurationMs + MovieTiming.PauseAfterEventMs
-        val timer = new PauseTransition(Duration.millis(delayMs))
-        timer.setOnFinished(_ => callback())
-        timer.play()
-        () => timer.stop()
-
     val player = new Player[MovieTraceEvent](
-      scheduler,
+      speed.scheduler(() => lastEventDurationMs + MovieTiming.PauseAfterEventMs),
       event =>
         replayState.applyEvent(event)
         try renderState(event)
         catch case ex: Throwable => ex.printStackTrace()
     )
-
-    def controlButton(title: String)(action: => Unit): Button =
-      val btn = new Button(title)
-      btn.delegate.setOnAction(_ => action)
-      btn
 
     def loadFromInputs(): Unit =
       stopActiveAnimation()
@@ -345,40 +335,29 @@ object MovieView:
       alignment = Pos.CenterLeft
       styleClass.add("app-card")
 
-    val controlsRow = new HBox(
-      8,
-      controlButton("Reproducir")(player.play()),
-      controlButton("Pausar") {
-        stopActiveAnimation()
-        player.pause()
-      },
-      controlButton("Siguiente") {
-        stopActiveAnimation()
-        player.next()
-      },
-      controlButton("Reiniciar") {
-        stopActiveAnimation()
-        player.restart()
-      },
-      fenwickToggle,
-      countBadge
-    ):
+    val controls = new PlayerControls(speed, () => player.play(),
+      () => { stopActiveAnimation(); player.pause() },
+      () => player.next(), () => player.restart())
+    val viewTitle = new Label("Pila de películas"):
+      styleClass.add("app-section-title")
+    val viewHeader = new HBox(8, viewTitle, fenwickToggle):
       alignment = Pos.CenterLeft
       styleClass.add("app-card")
 
+    val results = new VBox(4, new HBox(10, statusLabel, countBadge), replayedCountsLabel,
+      new Label("Todos los conteos"), allCountsArea, partialInfoLabel):
+      styleClass.addAll("app-card", "app-result")
+
     val root = new VBox(
-      10,
+      8,
       inputRow,
       errorLabel,
-      controlsRow,
-      statusLabel,
-      partialInfoLabel,
+      viewHeader,
       sceneLayer,
-      replayedCountsLabel,
-      new Label("Todos los conteos:"),
-      allCountsArea
+      new scalafx.scene.layout.FlowPane(controls),
+      results
     ):
-      padding = Insets(14)
+      padding = Insets(12)
       styleClass.add("app-pane")
 
     Option(getClass.getResource(ThemeResourcePath)).foreach { url =>
