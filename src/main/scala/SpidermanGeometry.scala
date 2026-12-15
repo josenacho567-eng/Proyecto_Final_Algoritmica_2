@@ -1,9 +1,9 @@
 object SpidermanGeometry:
   val buildingWidth = 90.0
 
-  /** Center the climbing sprite across the left corner of the building. */
+  /** Put the outer edge of the climbing sprite against the left wall. */
   def climbingCenter(leftEdge: Double, personWidth: Double): Double =
-    leftEdge + personWidth * 0.12
+    leftEdge - personWidth / 2
 
   def descendingCenter(leftEdge: Double, personWidth: Double): Double =
     leftEdge + buildingWidth + personWidth / 2

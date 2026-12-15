@@ -10,6 +10,26 @@ import javafx.scene.text.Text
 
 object SpidermanView:
   private case class Frame(x: Double, height: Double, description: String, pose: Int)
+  private case class Sprite(image: Image, crop: Rectangle2D, scale: Double, anchorX: Double):
+    def height: Double = crop.getHeight * scale
+    def leftReach: Double = anchorX * scale
+    def rightReach: Double = (crop.getWidth - anchorX) * scale
+
+  private def poseSprites(): Vector[Sprite] =
+    def load(name: String): Image = new Image(getClass.getResourceAsStream(s"/spiderman/$name"))
+    def walk(name: String, anchor: Double): Sprite =
+      val image = load(name)
+      Sprite(image, new Rectangle2D(0, 0, image.getWidth, image.getHeight), 0.205, anchor)
+    // The transparent crops put the outer hand against the wall. The bottom of each crop is the foot baseline.
+    Vector(
+      Sprite(load("spiderman.jpg"), new Rectangle2D(52, 52, 1094, 1197), 56.0 / 1197, 547),
+      walk("paso-izq.png", 148),
+      walk("paso-centro.png", 109),
+      walk("paso-der.png", 150),
+      Sprite(load("subiendo-izq.png"), new Rectangle2D(32, 2, 192, 348), 0.19, 96),
+      Sprite(load("subiendo-der.png"), new Rectangle2D(26, 2, 192, 348), 0.19, 96),
+      Sprite(load("subiendo-tope.png"), new Rectangle2D(8, 16, 192, 264), 0.19, 96)
+    )
   def create(): scalafx.scene.layout.VBox =
     val root = new scalafx.scene.layout.VBox()
     val box = root.delegate
@@ -73,17 +93,31 @@ object SpidermanView:
     val viewHeader = new HBox(8, treeTitle, spacer, treeButton)
     viewHeader.setAlignment(javafx.geometry.Pos.CENTER_LEFT)
     viewHeader.getStyleClass.add("app-card")
-    val poses = Vector("spiderman.jpg", "paso-izq.png", "paso-centro.png", "paso-der.png",
-      "subiendo-izq.png", "subiendo-der.png", "subiendo-tope.png")
-      .map(name => new Image(getClass.getResourceAsStream(s"/spiderman/$name")))
+    val poses = poseSprites()
     val buildingImage = new Image(getClass.getResourceAsStream("/spiderman/edificio.png"))
-    val person = new ImageView(poses(SpidermanPose.Original))
-    person.setFitWidth(34)
-    person.setFitHeight(40)
-    person.setBlendMode(BlendMode.MULTIPLY)
-    val groundY = 185.0
-    val sceneHeight = 205.0
-    var currentFrame = Frame(20, 0, "Inicio", SpidermanPose.Original)
+    val person = new ImageView
+    person.setManaged(false)
+    person.setPreserveRatio(true)
+    person.setSmooth(false)
+    val wallWidth = poses(SpidermanPose.ClimbLeft).crop.getWidth * poses(SpidermanPose.ClimbLeft).scale
+    val horizontalReach = poses.iterator.map(pose => pose.leftReach.max(pose.rightReach)).max
+    val groundY = 225.0
+    val sceneHeight = 245.0
+    val initial = Frame(35, 0, "Inicio", SpidermanPose.Original)
+    var currentFrame = initial
+    var lastPose = -1
+    var scale = 1.0
+
+    def placePerson(frame: Frame): Unit =
+      val sprite = poses(frame.pose)
+      if frame.pose != lastPose then
+        person.setImage(sprite.image)
+        person.setViewport(sprite.crop)
+        person.setFitHeight(sprite.height)
+        person.setBlendMode(if frame.pose == SpidermanPose.Original then BlendMode.MULTIPLY else BlendMode.SRC_OVER)
+        lastPose = frame.pose
+      person.setTranslateX(frame.x - sprite.leftReach)
+      person.setTranslateY(groundY - frame.height * scale - sprite.height)
 
     def follow(viewport: ScrollPane, drawing: Pane, x: Double, y: Double): Unit =
       val area = viewport.getViewportBounds
@@ -95,7 +129,7 @@ object SpidermanView:
         viewport.setVvalue(((y - area.getHeight / 2) / extraHeight).max(0).min(1))
 
     def resetScene(): Unit =
-      currentFrame = Frame(20, 0, "Inicio", SpidermanPose.Original)
+      currentFrame = initial
       scene.getChildren.clear()
       drawingSize(scene, 180, sceneHeight)
       val ground = new Line(0, groundY, 0, groundY)
@@ -103,24 +137,39 @@ object SpidermanView:
       ground.setStroke(Color.FORESTGREEN)
       ground.setStrokeWidth(7)
       scene.getChildren.addAll(ground, person)
-      person.setLayoutX(20 - person.getFitWidth / 2)
-      person.setLayoutY(groundY - 40)
-      person.setImage(poses(SpidermanPose.Original))
+      placePerson(initial)
       scroll.setHvalue(0)
       scroll.setVvalue(1)
     resetScene()
-    var scale = 1.0
+    def keepVisible(value: Double, overflow: Double, low: Double, high: Double, size: Double): Double =
+      if overflow <= 0 || size <= 0 then value
+      else
+        val margin = math.min(18, (size - (high - low)).max(0) / 3)
+        val offset = value * overflow
+        if low - margin < offset then ((low - margin) / overflow).max(0)
+        else if high + margin > offset + size then ((high + margin - size) / overflow).min(1)
+        else value
+
     def followPerson(): Unit =
-      follow(scroll, scene, currentFrame.x, groundY - 20 - currentFrame.height * scale)
-    scroll.viewportBoundsProperty().addListener((_, _, _) => followPerson())
+      val area = scroll.getViewportBounds
+      val x = currentFrame.x
+      val footY = groundY - currentFrame.height * scale
+      val h = keepVisible(scroll.getHvalue, scene.getPrefWidth - area.getWidth,
+        x - horizontalReach, x + horizontalReach, area.getWidth)
+      val v = keepVisible(scroll.getVvalue, scene.getPrefHeight - area.getHeight,
+        footY - 67, footY, area.getHeight)
+      if h != scroll.getHvalue then scroll.setHvalue(h)
+      if v != scroll.getVvalue then scroll.setVvalue(v)
+    scroll.viewportBoundsProperty().addListener((_, previous, area) =>
+      if previous == null || previous.getWidth != area.getWidth || previous.getHeight != area.getHeight then followPerson()
+    )
     val speed = new PlaybackSpeed
     val routePlayer = new Player[Frame](speed.scheduler(() => 75), frame =>
       currentFrame = frame
-      person.setImage(poses(frame.pose))
-      person.setLayoutX(frame.x - person.getFitWidth / 2)
-      person.setLayoutY(groundY - 40 - frame.height * scale)
+      placePerson(frame)
       followPerson()
-      status.setText(frame.description + s" · altura ${math.round(frame.height)} m")
+      val description = frame.description + s" · altura ${math.round(frame.height)} m"
+      if status.getText != description then status.setText(description)
     )
     var recorded = Vector.empty[SpidermanSolver.Event]
     var partial = false
@@ -293,59 +342,67 @@ object SpidermanView:
             controls.setActionsDisabled(false)
             result.setText(s"Ruta: ${answer.directions} · altura mínima del edificio: ${answer.buildingHeight} m")
             scale = 150.0 / answer.peak.max(1)
-            var x = 25.0
+            var x = 73.0
             var height = 0
-            val personWidth = person.getFitWidth
-            var frames = Vector(Frame(20.0, 0, "Inicio", SpidermanPose.Original))
+            var frames = Vector(initial)
 
             def drawBuilding(left: Double, width: Double, roofHeight: Int): Unit =
               val building = new ImageView(buildingImage)
-              // Crop transparent margins so the sprite's roof meets the route.
-              building.setViewport(new Rectangle2D(21, 7, 103, 220))
+              // The walkable surface is the cornice at source row 39. Keep the antenna above it.
+              val sourceTop = 7.0
+              val sourceRoof = 39.0
+              val sourceGround = 227.0
+              val renderedHeight = roofHeight * scale * (sourceGround - sourceTop) / (sourceGround - sourceRoof)
+              building.setViewport(new Rectangle2D(25, sourceTop, 98, sourceGround - sourceTop))
               building.setFitWidth(width)
-              building.setFitHeight(roofHeight * scale)
+              building.setFitHeight(renderedHeight)
               building.setLayoutX(left)
-              building.setLayoutY(groundY - roofHeight * scale)
+              building.setLayoutY(groundY - renderedHeight)
               scene.getChildren.add(scene.getChildren.size - 1, building)
 
-            def crossTo(center: Double, description: String): Unit =
+            def crossTo(center: Double, description: String, roomToWalk: Double => Boolean): Unit =
               val start = frames.last.x
               if start != center then
-                val count = math.ceil(math.abs(center - start) / 10).toInt
+                val count = math.ceil(math.abs(center - start) / 12).toInt
                 for j <- 1 to count do
                   val position = SpidermanGeometry.interpolate(start, center, j, count)
-                  frames :+= Frame(position, height, description, SpidermanPose.roof(j - 1))
+                  val pose = if roomToWalk(position) then SpidermanPose.roof(j - 1) else SpidermanPose.ClimbTop
+                  frames :+= Frame(position, height, description, pose)
 
             for ((distance, move), index) <- distances.zip(answer.directions).zipWithIndex do
               val nextMove = answer.directions.lift(index + 1)
               val start = height
               val target = if move == 'U' then start + distance else start - distance
               val center = if move == 'U' then
-                SpidermanGeometry.climbingCenter(x, personWidth)
+                SpidermanGeometry.climbingCenter(x, wallWidth)
               else
                 drawBuilding(x, SpidermanGeometry.buildingWidth, height)
-                SpidermanGeometry.descendingCenter(x, personWidth)
+                SpidermanGeometry.descendingCenter(x, wallWidth)
 
               val horizontalStep = if move == 'D' then "cruzar techo"
                 else if height == 0 then "acercarse al edificio" else "cruzar descanso"
-              crossTo(center, s"Paso ${index + 1}: $horizontalStep")
+              crossTo(center, s"Paso ${index + 1}: $horizontalStep", position =>
+                if move == 'U' then position + horizontalReach <= x
+                else position - horizontalReach >= x &&
+                  position + horizontalReach <= x + SpidermanGeometry.buildingWidth
+              )
 
               val count = 20
               for j <- 1 to count do
                 val h = SpidermanGeometry.interpolate(start, target, j, count)
                 val reachesRoof = move == 'U' && nextMove.contains('D') && j == count
                 val pose = if reachesRoof then SpidermanPose.ClimbTop
-                  else if target == 0 && j == count then SpidermanPose.Original
                   else SpidermanPose.climb(j, count + 1)
                 frames :+= Frame(center, h, s"Paso ${index + 1}: $move $distance m", pose)
               height = target
               if move == 'D' then
                 x += SpidermanGeometry.buildingWidth
-                val gap = SpidermanGeometry.gapAfterDescent(nextMove, personWidth)
+                val gap = SpidermanGeometry.gapAfterDescent(nextMove, wallWidth)
                 if gap > 0 && height > 0 then drawBuilding(x, gap, height)
                 x += gap
+            crossTo(x + horizontalReach, "Llegada al suelo", _ => false)
             frames :+= frames.last.copy(pose = SpidermanPose.Original)
-            drawingSize(scene, frames.iterator.map(_.x).max + personWidth / 2 + 20, sceneHeight)
+            drawingSize(scene, frames.iterator.map(_.x).max + horizontalReach + 20, sceneHeight)
             routePlayer.load(frames)
             routePlayer.play()
       catch
