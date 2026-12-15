@@ -6,29 +6,19 @@
     -fx-faint-focus-color: #5145cd26;
 }
 
-.app-workspace {
-    -fx-background-color: #f3f5f9;
-}
-
-.app-header {
-    -fx-background-color: #151d33;
-    -fx-padding: 13 22;
-}
-
-.app-title {
-    -fx-text-fill: #f8fafc;
-    -fx-font-size: 21px;
-    -fx-font-weight: bold;
+.app-workspace,
+.app-pane {
+    -fx-background-color: #f3f5fa;
 }
 
 .app-navigation {
-    -fx-tab-min-height: 33;
+    -fx-tab-min-height: 35;
     -fx-open-tab-animation: none;
     -fx-close-tab-animation: none;
 }
 
 .app-navigation > .tab-header-area {
-    -fx-padding: 8 18 0 18;
+    -fx-padding: 6 14 0 14;
 }
 
 .app-navigation > .tab-header-area > .tab-header-background {
@@ -50,8 +40,21 @@
 }
 
 .app-navigation > .tab-header-area > .headers-region > .tab:selected {
-    -fx-background-color: #eeecfd;
+    -fx-background-color: #f0eefb;
     -fx-border-color: transparent transparent #5145cd transparent;
+}
+
+.app-navigation:focused > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: transparent;
+}
+
+.app-navigation:focus-visible > .tab-header-area > .headers-region > .tab:selected .focus-indicator,
+.app-navigation:focused:keyboard-navigation > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: #65738b;
+    -fx-border-width: 1;
+    -fx-border-insets: 3 5 4 5;
+    -fx-border-radius: 4;
+    -fx-border-style: dashed;
 }
 
 .app-navigation .tab-label {
@@ -63,8 +66,25 @@
     -fx-text-fill: #3e33a4;
 }
 
-.app-pane > .label {
+.app-pane .app-section-title,
+.app-pane .app-result > .label {
     -fx-text-fill: #26344b;
+}
+
+.app-pane .app-section-title {
+    -fx-font-weight: bold;
+}
+
+.app-pane .app-muted {
+    -fx-font-size: 11px;
+    -fx-text-fill: #516079;
+}
+
+.app-pane .app-error {
+    -fx-padding: 3 6;
+    -fx-background-radius: 5;
+    -fx-background-color: #fff0ef;
+    -fx-text-fill: #9a2926;
 }
 
 .app-card,
@@ -76,55 +96,90 @@
 }
 
 .app-card {
-    -fx-padding: 9 12;
+    -fx-padding: 6 9;
 }
 
-.app-workspace .app-card .button,
-.app-workspace .app-card .toggle-button {
+.app-result {
+    -fx-background-color: #f9faff;
+}
+
+.app-player {
+    -fx-alignment: center-left;
+}
+
+.resize-handle {
+    -fx-background-color: transparent;
+    -fx-background-radius: 3;
+}
+
+.resize-handle:hover,
+.resize-handle:focused {
+    -fx-background-color: #9189c6;
+}
+
+.resize-handle:dragging {
+    -fx-background-color: #5145cd;
+}
+
+.resize-handle.resize-width {
+    -fx-background-insets: 2 2;
+}
+
+.resize-handle.resize-height {
+    -fx-background-insets: 2 3;
+}
+
+.app-pane .button,
+.app-pane .toggle-button,
+.app-pane .choice-box {
     -fx-background-color: #f1f3f9;
     -fx-background-insets: 0;
     -fx-background-radius: 7;
-    -fx-border-color: transparent;
+    -fx-border-color: #d4dbea;
     -fx-border-radius: 7;
     -fx-text-fill: #29354b;
-    -fx-padding: 6 10;
+    -fx-padding: 4 9;
     -fx-cursor: hand;
 }
 
-.app-workspace .app-card .button:hover,
-.app-workspace .app-card .toggle-button:hover {
+.app-pane .button:hover,
+.app-pane .toggle-button:hover,
+.app-pane .choice-box:hover {
     -fx-background-color: #e6e8f8;
 }
 
-.app-workspace .app-card .button.app-primary,
-.app-workspace .app-card .toggle-button:selected {
+.app-pane .button.app-primary,
+.app-pane .toggle-button:selected {
     -fx-background-color: #5145cd;
+    -fx-border-color: #5145cd;
     -fx-text-fill: #ffffff;
     -fx-font-weight: bold;
 }
 
-.app-workspace .app-card .button.app-primary:hover {
+.app-pane .button.app-primary:hover {
     -fx-background-color: #4035ad;
 }
 
-.app-workspace .app-card .button:focused,
-.app-workspace .app-card .toggle-button:focused {
-    -fx-border-color: #5145cd;
+.app-pane .button:focused,
+.app-pane .toggle-button:focused,
+.app-pane .choice-box:focused {
+    -fx-border-color: #31288c;
+    -fx-effect: dropshadow(gaussian, #5145cd55, 4, 0.45, 0, 0);
 }
 
-.app-workspace .app-card .button.app-primary:focused,
-.app-workspace .app-card .toggle-button:selected:focused {
+.app-pane .button.app-primary:focused,
+.app-pane .toggle-button:selected:focused {
     -fx-border-color: #1e174f;
 }
 
-.app-workspace .app-card .button:disabled,
-.app-workspace .app-card .toggle-button:disabled {
+.app-pane .button:disabled,
+.app-pane .toggle-button:disabled {
     -fx-opacity: 0.55;
     -fx-cursor: default;
 }
 
-.app-workspace .text-field,
-.app-workspace .text-area {
+.app-pane .text-field,
+.app-pane .text-area {
     -fx-background-radius: 7;
     -fx-border-radius: 7;
 }

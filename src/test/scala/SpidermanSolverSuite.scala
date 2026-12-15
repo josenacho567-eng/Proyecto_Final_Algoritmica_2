@@ -11,11 +11,11 @@ class SpidermanSolverSuite extends munit.FunSuite:
     assertEquals(SpidermanGeometry.gapAfterDescent(Some('D'), 34), 0.0)
     assertEquals(SpidermanGeometry.gapAfterDescent(None, 34), 0.0)
 
-  test("the climber overlaps the left corner and reaches the right edge after the roof"):
+  test("the enlarged climber touches each wall from outside the building"):
     val left = 100.0
-    val climber = SpidermanGeometry.climbingCenter(left, 34)
-    assert(climber - 17 < left && climber + 17 > left)
-    assertEquals(SpidermanGeometry.descendingCenter(left, 34), left + 90 + 17)
+    val width = 38.0
+    assertEquals(SpidermanGeometry.climbingCenter(left, width) + width / 2, left)
+    assertEquals(SpidermanGeometry.descendingCenter(left, width) - width / 2, left + 90)
 
   test("short climbs and descents move on every animation frame"):
     val climb = (0 to 20).map(SpidermanGeometry.interpolate(2, 3, _, 20))

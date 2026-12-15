@@ -1,7 +1,6 @@
 .texas-scroll,
-.texas-scroll > .viewport,
-.texas-campus {
-    -fx-background-color: #f3f5f9;
+.texas-scroll > .viewport {
+    -fx-background-color: #f3f5fa;
 }
 
 .texas-scroll {
@@ -9,54 +8,13 @@
     -fx-padding: 0;
 }
 
-.texas-campus .label {
-    -fx-text-fill: #26344b;
-}
-
-.texas-campus .texas-heading,
-.texas-campus .texas-view-title {
-    -fx-font-weight: bold;
-}
-
-.texas-campus .texas-heading,
-.texas-campus .texas-muted {
-    -fx-font-size: 11px;
-    -fx-text-fill: #536177;
-}
-
-.texas-campus .texas-view-title {
-    -fx-font-size: 13px;
-    -fx-text-fill: #5c3819;
-}
-
-.texas-campus .texas-editor,
-.texas-campus .texas-map-panel,
-.texas-campus .texas-result {
-    -fx-border-width: 1;
-    -fx-border-radius: 10;
-    -fx-background-radius: 10;
-}
-
-.texas-campus .texas-editor {
-    -fx-padding: 7;
-    -fx-background-color: #ffffff;
-    -fx-border-color: #dce2ed;
-}
-
-.texas-campus .text-area {
-    -fx-font-family: "Monospaced";
-    -fx-control-inner-background: #ffffff;
-    -fx-text-fill: #26344b;
-    -fx-highlight-fill: #875521;
-    -fx-highlight-text-fill: white;
-    -fx-focus-color: #965c20;
-    -fx-faint-focus-color: #965c2026;
-}
-
 .texas-campus .texas-map-panel {
-    -fx-padding: 5 6;
     -fx-background-color: #fff6db;
     -fx-border-color: #dbc28a;
+}
+
+.texas-campus .texas-view-title {
+    -fx-text-fill: #5c3819;
 }
 
 .texas-campus .texas-map-panel:graph {
@@ -64,93 +22,16 @@
     -fx-border-color: #c7d3df;
 }
 
-.texas-campus .texas-map-panel:graph .texas-view-title,
-.texas-campus .texas-map-panel:graph .texas-muted {
+.texas-campus .texas-map-panel:graph .texas-view-title {
     -fx-text-fill: #2b4660;
 }
 
-.texas-campus .texas-result {
-    -fx-padding: 4 7;
-    -fx-background-color: #ffffff;
-    -fx-border-color: #dce2ed;
-}
-
 .texas-campus .texas-route {
-    -fx-background-color: #fff7e1;
+    -fx-background-color: #fff9e8;
     -fx-border-color: #dbc28a;
-}
-
-.texas-campus .texas-detail {
-    -fx-font-size: 11px;
-    -fx-text-fill: #5a4b37;
 }
 
 .texas-campus .texas-notice {
     -fx-font-size: 11px;
     -fx-text-fill: #784716;
-}
-
-.texas-campus .texas-validation {
-    -fx-font-size: 11px;
-    -fx-padding: 4 5;
-    -fx-background-color: #ffede6;
-    -fx-background-radius: 4;
-    -fx-text-fill: #8a2d1e;
-}
-
-.texas-campus .button {
-    -fx-padding: 3 8;
-    -fx-background-color: #ffffff;
-    -fx-background-radius: 4;
-    -fx-border-radius: 4;
-    -fx-border-width: 1;
-    -fx-border-color: #b8ab97;
-    -fx-text-fill: #302e27;
-}
-
-.texas-campus .button:hover {
-    -fx-background-color: #efe7d8;
-}
-
-.texas-campus .button:focused {
-    -fx-border-color: #5145cd;
-    -fx-effect: dropshadow(gaussian, #5145cd66, 4, 0.55, 0, 0);
-}
-
-.texas-campus .button.texas-primary {
-    -fx-background-color: #5145cd;
-    -fx-border-color: #5145cd;
-    -fx-text-fill: #ffffff;
-    -fx-font-weight: bold;
-}
-
-.texas-campus .button.texas-primary:hover {
-    -fx-background-color: #4035ad;
-}
-
-.texas-campus .button.texas-primary:focused {
-    -fx-border-color: #5145cd;
-}
-
-.texas-campus .button.texas-view-switch {
-    -fx-border-color: #a39070;
-}
-
-.texas-campus .texas-map-panel:graph .button.texas-view-switch {
-    -fx-border-color: #8197ac;
-    -fx-text-fill: #24415d;
-}
-
-.texas-campus .button.texas-view-switch:focused,
-.texas-campus .texas-map-panel:graph .button.texas-view-switch:focused {
-    -fx-border-color: #5145cd;
-}
-
-.texas-campus .button:disabled,
-.texas-campus .button:disabled:hover {
-    -fx-opacity: 1;
-    -fx-background-color: #eeebe4;
-    -fx-border-color: #ded8cd;
-    -fx-text-fill: #706b63;
-    -fx-effect: null;
 }

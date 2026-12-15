@@ -1,10 +1,8 @@
-import javafx.animation.PauseTransition
 import javafx.concurrent.Task
 import javafx.css.PseudoClass
 import javafx.geometry.Insets
 import javafx.scene.control.{Button, Label, ScrollPane, TextArea, Tooltip}
 import javafx.scene.layout.{FlowPane, HBox, Priority, Region, VBox as FxVBox}
-import javafx.util.Duration
 import scala.util.{Failure, Success, Try}
 import scalafx.scene.layout.VBox
 
@@ -67,67 +65,71 @@ object TexasView:
     private var walkPosition = 0
     private var graphPosition = 0
 
-    private val scheduler = new Scheduler:
-      def schedule(callback: () => Unit): () => Unit =
-        val timer = new PauseTransition(Duration.millis(delayMillis))
-        timer.setOnFinished(_ => callback())
-        timer.play()
-        () => timer.stop()
-
-    private val player = new Player[Step](scheduler, showStep)
+    private val speed = new PlaybackSpeed
+    private val player = new Player[Step](speed.scheduler(() => delayMillis.toDouble), showStep)
     private val viewSwitch = button("Ver grafo de Dijkstra")(switchView())
-    private val playbackButtons = Seq(button("Reproducir")(player.play()),
-      button("Pausar")(player.pause()), button("Siguiente")(player.next()),
-      button("Reiniciar")(restartPlayback()))
-    private val controls = new FlowPane(6, 5)
-    controls.getChildren.addAll(playbackButtons*)
-    controls.setMinHeight(Region.USE_PREF_SIZE)
+    private val controls = new PlayerControls(speed, () => player.play(), () => player.pause(),
+      () => player.next(), () => restartPlayback())
 
-    setPadding(new Insets(8, 10, 8, 10))
-    getStyleClass.add("texas-campus")
+    setPadding(new Insets(12))
+    getStyleClass.addAll("app-pane", "texas-campus")
     input.setPrefColumnCount(15)
     input.setPrefRowCount(6)
     input.setMinHeight(42)
     input.setTooltip(new Tooltip("Cantidad de sombras, pares x y de las sombras, dormitorio y aula."))
     val hint = new Label("Cantidad · sombras\nDormitorio · aula")
-    hint.getStyleClass.add("texas-muted")
+    hint.getStyleClass.add("app-muted")
     hint.setMinHeight(Region.USE_PREF_SIZE)
     val run = button("Ejecutar")(runInput())
-    run.getStyleClass.add("texas-primary")
+    run.getStyleClass.add("app-primary")
     run.setMaxWidth(Double.MaxValue)
-    validation.getStyleClass.add("texas-validation")
+    validation.getStyleClass.add("app-error")
     validation.setWrapText(true)
     validation.setMinHeight(Region.USE_PREF_SIZE)
     validation.setMaxWidth(Double.MaxValue)
     hideWhenEmpty(validation)
-    val editor = new FxVBox(5, heading("Coordenadas (x y)"), input, hint, run, validation)
-    editor.getStyleClass.add("texas-editor")
+    val content = new HBox(4)
+    val editor = new FxVBox(5)
+    editor.getStyleClass.addAll("app-card", "texas-editor")
     editor.setMinWidth(126)
     editor.setPrefWidth(184)
+    editor.setMaxWidth(Region.USE_PREF_SIZE)
     editor.setMaxHeight(Region.USE_PREF_SIZE)
-    viewTitle.getStyleClass.add("texas-view-title")
+    val inputDivider = new ResizeHandle(false, "Arrastra para ajustar la altura del campo de coordenadas")(
+      () => input.getHeight, height =>
+        val available = input.getHeight + (content.getHeight - editor.getHeight).max(0)
+        input.setPrefHeight(height.min(available).max(input.getMinHeight))
+    )
+    editor.getChildren.addAll(heading("Coordenadas (x y)"), input, inputDivider, hint, run, validation)
+    viewTitle.getStyleClass.addAll("app-section-title", "texas-view-title")
     viewSwitch.getStyleClass.add("texas-view-switch")
     val viewHeader = new FlowPane(9, 4, viewTitle, viewSwitch)
     viewHeader.setMinHeight(Region.USE_PREF_SIZE)
     legend.setText(CampusLegend)
-    legend.getStyleClass.add("texas-muted")
+    legend.getStyleClass.add("app-muted")
     legend.setWrapText(true)
     legend.setMinHeight(Region.USE_PREF_SIZE)
-    mapPanel.getStyleClass.add("texas-map-panel")
+    mapPanel.getStyleClass.addAll("app-card", "texas-map-panel")
     mapPanel.getChildren.addAll(viewHeader, viewport, legend)
-    HBox.setHgrow(mapPanel, Priority.ALWAYS)
+    val mapArea = new ResizableViewport(mapPanel, 164, 160)
+    val editorDivider = new ResizeHandle(true, "Arrastra para ajustar el ancho del editor de coordenadas")(
+      () => editor.getWidth, width =>
+        val available = content.getWidth - mapArea.getMinWidth - 16
+        editor.setPrefWidth(width.min(available).max(editor.getMinWidth))
+    )
+    HBox.setHgrow(mapArea, Priority.ALWAYS)
     FxVBox.setVgrow(viewport, Priority.ALWAYS)
     FxVBox.setVgrow(map, Priority.ALWAYS)
     FxVBox.setVgrow(graph, Priority.ALWAYS)
-    val content = new HBox(8, editor, mapPanel)
+    content.getChildren.addAll(editor, editorDivider, mapArea)
     FxVBox.setVgrow(content, Priority.ALWAYS)
 
     status.setWrapText(true)
     costs.setWrapText(true)
     partialNotice.setWrapText(true)
     partialNotice.getStyleClass.add("texas-notice")
-    costs.getStyleClass.add("texas-detail")
-    routeCost.getStyleClass.add("texas-detail")
+    costs.getStyleClass.add("app-muted")
+    routeCost.getStyleClass.add("app-muted")
     Seq(costs, routeCost, partialNotice).foreach(hideWhenEmpty)
     val stepCard = resultCard("Paso actual", status, costs)
     val routeCard = resultCard("Ruta final", routeStops, routeCost)
@@ -143,12 +145,12 @@ object TexasView:
 
     private def heading(title: String): Label =
       val label = new Label(title)
-      label.getStyleClass.add("texas-heading")
+      label.getStyleClass.add("app-section-title")
       label
 
     private def resultCard(title: String, primary: Label, detail: Label): FxVBox =
       val card = new FxVBox(2, heading(title), primary, detail)
-      card.getStyleClass.add("texas-result")
+      card.getStyleClass.addAll("app-card", "app-result")
       card.setMinWidth(0)
       card.setPrefWidth(0)
       HBox.setHgrow(card, Priority.ALWAYS)
@@ -168,7 +170,7 @@ object TexasView:
       searchSteps = Vector.empty
       walkSteps = Vector.empty
       graphSteps = Vector.empty
-      playbackButtons.foreach(_.setDisable(true))
+      controls.setActionsDisabled(true)
       pending.foreach(_.cancel())
       pending = None
       map.show()
@@ -210,7 +212,7 @@ object TexasView:
                 Step.Optimal(result, route)
               if trace.partial then
                 partialNotice.setText(s"Reproducción parcial · ${trace.events.size} eventos · ruta completa")
-              playbackButtons.foreach(_.setDisable(false))
+              controls.setActionsDisabled(false)
               restartPlayback()
           job.setOnFailed: _ =>
             if pending.contains(job) then

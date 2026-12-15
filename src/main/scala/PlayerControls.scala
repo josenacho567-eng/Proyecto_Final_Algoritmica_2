@@ -1,28 +1,48 @@
-import javafx.animation.PauseTransition
+import javafx.animation.{Animation, PauseTransition}
+import javafx.beans.property.SimpleDoubleProperty
+import javafx.scene.control.{Button, ChoiceBox, Label}
+import javafx.scene.layout.{FlowPane, HBox, Region}
 import javafx.util.Duration
-import scalafx.scene.control.{Button, Label}
-import scalafx.scene.layout.{HBox, VBox}
-import scalafx.geometry.Insets
 
-object PlayerControls:
-  def demo(): VBox =
-    val status = new Label("Cargada una secuencia ficticia. Pulsa Reproducir.")
-    val scheduler = new Scheduler:
-      def schedule(callback: () => Unit): () => Unit =
-        val timer = new PauseTransition(Duration.seconds(1))
-        timer.setOnFinished(_ => callback())
-        timer.play()
-        () => timer.stop()
-    val player = new Player[String](scheduler, step => status.text = step)
-    player.load(Seq("Paso 1: preparar", "Paso 2: procesar", "Paso 3: terminar"))
+final class PlaybackSpeed:
+  private val rate = new SimpleDoubleProperty(1)
 
-    def button(title: String)(action: => Unit): Button =
-      val result = new Button(title)
-      result.delegate.setOnAction(_ => action)
-      result
+  def set(value: Double): Unit = rate.set(value)
 
-    val controls = new HBox(8, button("Reproducir")(player.play()),
-      button("Pausar")(player.pause()), button("Siguiente")(player.next()),
-      button("Reiniciar")(player.restart()))
-    new VBox(12, status, controls):
-      padding = Insets(16)
+  def play(animation: Animation): Unit =
+    animation.rateProperty().bind(rate)
+    animation.play()
+
+  def scheduler(delayMillis: () => Double): Scheduler = callback =>
+    val timer = new PauseTransition(Duration.millis(delayMillis()))
+    timer.setOnFinished(_ => callback())
+    play(timer)
+    () => timer.stop()
+
+final class PlayerControls(speed: PlaybackSpeed, play: () => Unit, pause: () => Unit,
+    next: () => Unit, restart: () => Unit) extends FlowPane(6, 5):
+  private val actions = Seq("Reproducir" -> play, "Pausar" -> pause,
+    "Siguiente" -> next, "Reiniciar" -> restart).map { (title, invoke) =>
+    val button = new Button(title)
+    button.setOnAction(_ => invoke())
+    button
+  }
+  private val values = Vector(0.25, 0.5, 1.0, 2.0)
+  private val selector = new ChoiceBox[String]
+  selector.getItems.addAll("×0.25", "×0.5", "×1", "×2")
+  selector.getSelectionModel.select(2)
+  selector.getSelectionModel.selectedIndexProperty.addListener((_, _, index) =>
+    val selected = index.intValue()
+    if selected >= 0 then speed.set(values(selected))
+  )
+  selector.setAccessibleText("Velocidad de reproducción")
+  private val caption = new Label("Velocidad")
+  caption.setLabelFor(selector)
+  private val speedControl = new HBox(6, caption, selector)
+  speedControl.setAlignment(javafx.geometry.Pos.CENTER_LEFT)
+  getStyleClass.addAll("app-card", "app-player")
+  setMinHeight(Region.USE_PREF_SIZE)
+  getChildren.addAll(actions*)
+  getChildren.add(speedControl)
+
+  def setActionsDisabled(disabled: Boolean): Unit = actions.foreach(_.setDisable(disabled))
