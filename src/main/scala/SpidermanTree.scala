@@ -8,7 +8,7 @@ object SpidermanTree:
     case Improvement(node: Int, peak: Int)
   final case class Tree(nodes: Vector[Node], steps: Vector[Step])
 
-  def build(events: Seq[SpidermanSolver.Event]): Tree =
+  def build(events: Seq[SpidermanTrace.Event]): Tree =
     val nodes = mutable.ArrayBuffer(Node(0, 0, Vector.empty))
     val stack = mutable.ArrayBuffer(0)
     val steps = Vector.newBuilder[Step]

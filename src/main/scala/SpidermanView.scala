@@ -173,7 +173,7 @@ object SpidermanView:
       val description = frame.description + s" · altura ${math.round(frame.height)} m"
       if status.getText != description then status.setText(description)
     )
-    var recorded = Vector.empty[SpidermanSolver.Event]
+    var recorded = Vector.empty[SpidermanTrace.Event]
     var partial = false
     var tree = SpidermanTree.build(Seq.empty)
     var treeReady = false
@@ -337,12 +337,12 @@ object SpidermanView:
             routePanel.setManaged(false)
             treeButton.setDisable(true)
           case Some(answer) =>
-            SpidermanSolver.traceTopDown(distances, e =>
+            SpidermanTrace.record(distances, e =>
               if recorded.size < 2000 then recorded :+= e else partial = true
             )
             treeButton.setDisable(false)
             controls.setActionsDisabled(false)
-            result.setText(s"Ruta: ${answer.directions} · altura mínima del edificio: ${answer.buildingHeight} m")
+            result.setText(s"Ruta: ${answer.directions} · altura mínima del edificio: ${answer.peak + 2} m")
             scale = 150.0 / answer.peak.max(1)
             var x = 73.0
             var height = 0

@@ -40,15 +40,15 @@ class SpidermanSolverSuite extends munit.FunSuite:
 
   test("PDF: four equal distances have the optimal route UDUD"):
     val distances = Seq(20, 20, 20, 20)
-    assertEquals(SpidermanSolver.output(distances), "UDUD")
+    assertEquals(SpidermanSolver.solve(distances).map(_.directions), Some("UDUD"))
     checkRoute(distances, 20)
-    assertEquals(SpidermanSolver.solve(distances).get.buildingHeight, 22)
+    assertEquals(SpidermanSolver.solve(distances).get.peak + 2, 22)
 
   test("PDF: six distances have optimal peak five"):
     checkRoute(Seq(3, 2, 5, 3, 1, 2), 5)
 
   test("PDF: impossible workout"):
-    assertEquals(SpidermanSolver.output(Seq(3, 4, 2, 1, 6, 4, 5)), "IMPOSSIBLE")
+    assertEquals(SpidermanSolver.solve(Seq(3, 4, 2, 1, 6, 4, 5)), None)
 
   test("tied optimal routes remain legal and attain the minimum peak"):
     checkRoute(Seq(1, 1, 2, 1, 1), 2)
@@ -63,15 +63,15 @@ class SpidermanSolverSuite extends munit.FunSuite:
     intercept[IllegalArgumentException](SpidermanSolver.solve(Seq.fill(41)(1)))
 
   test("top-down trace reports real transitions and improvements"):
-    var events = Vector.empty[SpidermanSolver.Event]
-    SpidermanSolver.traceTopDown(Seq(20, 20, 20, 20), e => events :+= e)
+    var events = Vector.empty[SpidermanTrace.Event]
+    SpidermanTrace.record(Seq(20, 20, 20, 20), e => events :+= e)
     assert(events.exists(e => e.stage == 0 && e.height == 0 && e.move == 'U' && e.nextHeight == 20 && !e.improved))
     assert(events.exists(e => e.stage == 0 && e.height == 0 && e.improved && e.peak == 20))
     assert(events.forall(e => e.nextHeight >= 0))
 
   test("the animated tree connects each trace transition to its call parent"):
-    var events = Vector.empty[SpidermanSolver.Event]
-    SpidermanSolver.traceTopDown(Seq(20, 20, 20, 20), e => events :+= e)
+    var events = Vector.empty[SpidermanTrace.Event]
+    SpidermanTrace.record(Seq(20, 20, 20, 20), e => events :+= e)
     val tree = SpidermanTree.build(events)
     assertEquals((tree.nodes.head.stage, tree.nodes.head.height), (0, 0))
     val branches = tree.steps.collect { case SpidermanTree.Step.Branch(parent, child, move) => (parent, child, move) }
