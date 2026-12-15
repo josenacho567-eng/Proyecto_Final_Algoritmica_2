@@ -82,6 +82,8 @@ object SpidermanView:
     val treePane = new Pane()
     val treeScroll = centeredViewport(treePane, "#f5f9ff")
     treeScroll.setPrefViewportHeight(260)
+    val routePanel = new ResizableViewport(scroll, 180, 110)
+    val treePanel = new ResizableViewport(treeScroll, 180, 110)
     scene.getStyleClass.add("spider-route")
     treePane.getStyleClass.add("spider-dp")
     val treeStatus = new Label()
@@ -234,14 +236,14 @@ object SpidermanView:
         eventPlayer.load(tree.steps)
         treeStatus.setText("Raíz: etapa 0, altura 0 m")
       else routePlayer.restart())
-    javafx.scene.layout.VBox.setVgrow(scroll, Priority.ALWAYS)
-    javafx.scene.layout.VBox.setVgrow(treeScroll, Priority.ALWAYS)
+    javafx.scene.layout.VBox.setVgrow(routePanel, Priority.ALWAYS)
+    javafx.scene.layout.VBox.setVgrow(treePanel, Priority.ALWAYS)
     def showRoute(): Unit =
       showingTree = false
       treeButton.setText("Ver DP")
       treeTitle.setText("Recorrido de Spider-Man")
       resultPanel.getChildren.setAll(result, status)
-      box.getChildren.setAll(top, viewHeader, scroll, impossibleImage, controls, resultPanel)
+      box.getChildren.setAll(top, viewHeader, routePanel, impossibleImage, controls, resultPanel)
     treeButton.setOnAction(_ =>
       if showingTree then
         eventPlayer.pause()
@@ -252,7 +254,7 @@ object SpidermanView:
         treeButton.setText("Volver")
         treeTitle.setText("Árbol de la DP · U a la izquierda, D a la derecha")
         resultPanel.getChildren.setAll(result, treeStatus, warning)
-        box.getChildren.setAll(top, viewHeader, treeScroll, controls, resultPanel)
+        box.getChildren.setAll(top, viewHeader, treePanel, controls, resultPanel)
         if !treeReady then
           prepareTree()
           eventPlayer.play()
@@ -300,8 +302,8 @@ object SpidermanView:
       resetScene()
       result.setText("Entrada modificada. Pulsa Ejecutar.")
       status.setText("En el suelo")
-      scroll.setVisible(true)
-      scroll.setManaged(true)
+      routePanel.setVisible(true)
+      routePanel.setManaged(true)
       controls.setActionsDisabled(true)
       treeButton.setDisable(true)
     )
@@ -314,8 +316,8 @@ object SpidermanView:
       treeReady = false
       showRoute()
       resetScene()
-      scroll.setVisible(true)
-      scroll.setManaged(true)
+      routePanel.setVisible(true)
+      routePanel.setManaged(true)
       controls.setActionsDisabled(true)
       treeButton.setDisable(true)
       try
@@ -331,8 +333,8 @@ object SpidermanView:
             impossibleImage.setVisible(true)
             impossibleImage.setManaged(true)
             status.setText("")
-            scroll.setVisible(false)
-            scroll.setManaged(false)
+            routePanel.setVisible(false)
+            routePanel.setManaged(false)
             treeButton.setDisable(true)
           case Some(answer) =>
             SpidermanSolver.traceTopDown(distances, e =>

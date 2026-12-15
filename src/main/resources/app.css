@@ -107,6 +107,28 @@
     -fx-alignment: center-left;
 }
 
+.resize-handle {
+    -fx-background-color: transparent;
+    -fx-background-radius: 3;
+}
+
+.resize-handle:hover,
+.resize-handle:focused {
+    -fx-background-color: #9189c6;
+}
+
+.resize-handle:dragging {
+    -fx-background-color: #5145cd;
+}
+
+.resize-handle.resize-width {
+    -fx-background-insets: 2 2;
+}
+
+.resize-handle.resize-height {
+    -fx-background-insets: 2 3;
+}
+
 .app-pane .button,
 .app-pane .toggle-button,
 .app-pane .choice-box {

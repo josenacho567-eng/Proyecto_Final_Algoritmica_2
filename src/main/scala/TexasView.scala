@@ -88,11 +88,19 @@ object TexasView:
     validation.setMinHeight(Region.USE_PREF_SIZE)
     validation.setMaxWidth(Double.MaxValue)
     hideWhenEmpty(validation)
-    val editor = new FxVBox(5, heading("Coordenadas (x y)"), input, hint, run, validation)
+    val content = new HBox(4)
+    val editor = new FxVBox(5)
     editor.getStyleClass.addAll("app-card", "texas-editor")
     editor.setMinWidth(126)
     editor.setPrefWidth(184)
+    editor.setMaxWidth(Region.USE_PREF_SIZE)
     editor.setMaxHeight(Region.USE_PREF_SIZE)
+    val inputDivider = new ResizeHandle(false, "Arrastra para ajustar la altura del campo de coordenadas")(
+      () => input.getHeight, height =>
+        val available = input.getHeight + (content.getHeight - editor.getHeight).max(0)
+        input.setPrefHeight(height.min(available).max(input.getMinHeight))
+    )
+    editor.getChildren.addAll(heading("Coordenadas (x y)"), input, inputDivider, hint, run, validation)
     viewTitle.getStyleClass.addAll("app-section-title", "texas-view-title")
     viewSwitch.getStyleClass.add("texas-view-switch")
     val viewHeader = new FlowPane(9, 4, viewTitle, viewSwitch)
@@ -103,11 +111,17 @@ object TexasView:
     legend.setMinHeight(Region.USE_PREF_SIZE)
     mapPanel.getStyleClass.addAll("app-card", "texas-map-panel")
     mapPanel.getChildren.addAll(viewHeader, viewport, legend)
-    HBox.setHgrow(mapPanel, Priority.ALWAYS)
+    val mapArea = new ResizableViewport(mapPanel, 164, 160)
+    val editorDivider = new ResizeHandle(true, "Arrastra para ajustar el ancho del editor de coordenadas")(
+      () => editor.getWidth, width =>
+        val available = content.getWidth - mapArea.getMinWidth - 16
+        editor.setPrefWidth(width.min(available).max(editor.getMinWidth))
+    )
+    HBox.setHgrow(mapArea, Priority.ALWAYS)
     FxVBox.setVgrow(viewport, Priority.ALWAYS)
     FxVBox.setVgrow(map, Priority.ALWAYS)
     FxVBox.setVgrow(graph, Priority.ALWAYS)
-    val content = new HBox(8, editor, mapPanel)
+    content.getChildren.addAll(editor, editorDivider, mapArea)
     FxVBox.setVgrow(content, Priority.ALWAYS)
 
     status.setWrapText(true)

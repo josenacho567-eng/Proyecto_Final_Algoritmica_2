@@ -113,8 +113,6 @@ object MovieView:
       minHeight = 160
       alignment = Pos.Center
       styleClass.add("movie-display")
-    VBox.setVgrow(sceneLayer, Priority.Always)
-
     backgroundImageOpt match
       case Some(bgImg) =>
         sceneLayer.style =
@@ -128,6 +126,9 @@ object MovieView:
         sceneLayer.children = Seq(bgView, scrollPane)
       case None =>
         sceneLayer.children = Seq(scrollPane)
+
+    val display = new scalafx.scene.layout.BorderPane(new ResizableViewport(sceneLayer.delegate, 220, 145))
+    VBox.setVgrow(display, Priority.Always)
 
     val replayedCountsLabel = new Label("Conteos reproducidos: —"):
       wrapText = true
@@ -353,7 +354,7 @@ object MovieView:
       inputRow,
       errorLabel,
       viewHeader,
-      sceneLayer,
+      display,
       new scalafx.scene.layout.FlowPane(controls),
       results
     ):
