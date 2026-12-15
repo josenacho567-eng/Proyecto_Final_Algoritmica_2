@@ -6,12 +6,6 @@ object TexasSummers:
   final case class Result(shadeIndices: List[Int], cost: BigInt):
     def output: String = if shadeIndices.isEmpty then "-" else shadeIndices.mkString("\n")
 
-  /** Observaciones de la búsqueda para generar una traza sin repetir Dijkstra. */
-  trait Observer:
-    def settled(node: Int, cost: BigInt): Unit
-    def evaluated(from: Int, to: Int, previous: Option[BigInt], segment: BigInt,
-        candidate: BigInt, improved: Boolean): Unit
-
   def segmentCost(from: Point, to: Point): BigInt =
     val dx = from.x - to.x
     val dy = from.y - to.y
@@ -21,41 +15,54 @@ object TexasSummers:
     solveObserved(shade, dormitory, classroom, None)
 
   def solveObserved(shade: IndexedSeq[Point], dormitory: Point, classroom: Point,
-      observer: Option[Observer]): Result =
+      observer: Option[TexasDijkstraObserver]): Result =
     val points = (shade.iterator ++ Iterator(dormitory, classroom)).toArray
     val start = shade.length
     val destination = start + 1
+    val graph = Array.ofDim[BigInt](points.length, points.length)
+    var from = 0
+    while from < points.length do
+      var to = from + 1
+      while to < points.length do
+        val weight = segmentCost(points(from), points(to))
+        graph(from)(to) = weight
+        graph(to)(from) = weight
+        to += 1
+      from += 1
+
     val distance = new Array[BigInt](points.length)
     val predecessor = Array.fill(points.length)(start)
     val settled = new Array[Boolean](points.length)
     distance(start) = BigInt(0)
-    var current = -1
-    while current != destination do
-      if observer.nonEmpty && Thread.currentThread().isInterrupted then
-        throw new java.util.concurrent.CancellationException
-      current = -1
-      var node = 0
-      while node < points.length do
-        if !settled(node) && distance(node) != null &&
-            (current == -1 || distance(node) < distance(current)) then
-          current = node
-        node += 1
+
+    val queue = new java.util.TreeSet[(BigInt, Int)](new java.util.Comparator[(BigInt, Int)]:
+      def compare(left: (BigInt, Int), right: (BigInt, Int)): Int =
+        val byCost = left._1.compare(right._1)
+        if byCost != 0 then byCost else left._2.compare(right._2)
+    )
+    queue.add((BigInt(0), start))
+    var reachedDestination = false
+    while !queue.isEmpty && !reachedDestination do
+      val (currentCost, current) = queue.pollFirst()
       settled(current) = true
-      observer.foreach(_.settled(current, distance(current)))
-      if current != destination then
-        node = 0
-        while node < points.length do
-          if !settled(node) then
-            val previous = distance(node)
-            val segment = segmentCost(points(current), points(node))
-            val candidate = distance(current) + segment
+      observer.foreach(_.settled(current, currentCost))
+      if current == destination then reachedDestination = true
+      else
+        var neighbor = 0
+        while neighbor < points.length do
+          if !settled(neighbor) then
+            val previous = distance(neighbor)
+            val segment = graph(current)(neighbor)
+            val candidate = currentCost + segment
             val improved = previous == null || candidate < previous
-            observer.foreach(_.evaluated(current, node, Option(previous), segment,
+            observer.foreach(_.evaluated(current, neighbor, Option(previous), segment,
               candidate, improved))
             if improved then
-              distance(node) = candidate
-              predecessor(node) = current
-          node += 1
+              if previous != null then queue.remove((previous, neighbor))
+              distance(neighbor) = candidate
+              predecessor(neighbor) = current
+              queue.add((candidate, neighbor))
+          neighbor += 1
     var route = List.empty[Int]
     var node = predecessor(destination)
     while node != start do

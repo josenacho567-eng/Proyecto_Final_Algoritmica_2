@@ -33,6 +33,12 @@ class TexasSummersSuite extends munit.FunSuite:
     assertEquals(result.output, "-")
     assertEquals(result.cost, BigInt(25))
 
+  test("el conjunto ordenado desempata por índice de sombra"):
+    val shade = Vector(Point(2, 1), Point(2, -1))
+    val result = solve(shade, Point(0, 0), Point(4, 0))
+    assertEquals(result.shadeIndices, List(0))
+    assertEquals(result.cost, BigInt(10))
+
   test("el costo cuadrático favorece el tramo directo del caso de revisión"):
     val result = solve(Vector(Point(1, 2)), Point(0, 0), Point(4, 0))
     assertEquals(result.output, "-")

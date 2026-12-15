@@ -1,4 +1,4 @@
-import TexasSummers.{Campus, Observer, Result}
+import TexasSummers.{Campus, Result}
 
 /** Traza acotada de una ejecución del solver. */
 object TexasTrace:
@@ -18,8 +18,10 @@ object TexasTrace:
         events += event
         size += 1
       else partial = true
-    val observer = new Observer:
+    val observer = new TexasDijkstraObserver:
       def settled(node: Int, cost: BigInt): Unit =
+        if Thread.currentThread().isInterrupted then
+          throw new java.util.concurrent.CancellationException
         record(Event.Settled(node, cost))
       def evaluated(from: Int, to: Int, previous: Option[BigInt], segment: BigInt,
           candidate: BigInt, improved: Boolean): Unit =
